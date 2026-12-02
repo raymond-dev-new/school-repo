@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer-when-downgrade" />
+<title>Live Football</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif}
+body{background:#000;color:#fff;padding:15px}.container{width:80%;margin:auto}
+.header-text{text-align:center;font-size:25px;margin-bottom:15px}
+.tabs{display:flex;gap:10px;margin-bottom:20px}
+.tab{flex:1;padding:14px;border:0;border-radius:12px;font-weight:700;font-size:16px;cursor:pointer}
+.upcoming{background:#16a34a;color:#fff}.finished{background:#6111e2;color:#fff}.inactive{opacity:.5}
+.break-notice{border:2.5px solid #ff9d00; display:none; background:#161616;border-radius:16px;padding:18px 16px;margin:14px 0;text-align:center}
+.break-title{color:#ff9d00;font-size:16px;font-weight:800;margin-bottom:8px}
+.break-text{color:#d1d5db;font-size:14px;line-height:1.4;margin-bottom:12px}
+.break-resume{color:#16a34a;font-size:13.5px;font-weight:600;line-height:1.45}
+.date-header{color:#3b82f6;font-size:16px;font-weight:700;margin:20px 0 12px}
+.match-card{background:#111;border:1px solid #222;border-radius:16px;padding:15px;margin-bottom:15px}
+.league{color:#f59e0b;font-weight:700;font-size:15px;margin-bottom:6px}
+.match-date{color:#9ca3af;font-size:13px;margin-bottom:15px}
+.teams{display:flex;align-items:center;justify-content:space-between;text-align:center;margin-bottom:12px}
+.team{flex:1}.team img{width:50px;height:50px;object-fit:contain;margin-bottom:8px}
+.team-name{font-size:14px;font-weight:600}.score-area{flex:0 0 90px;text-align:center}
+.score{font-size:28px;font-weight:800;margin-bottom:8px}
+.badge{padding:6px 10px;border-radius:8px;font-size:12px;font-weight:700;display:inline-block;background:#333}
+.live{background:#dc2626!important;animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.6}}
+.btn{width:100%;padding:12px;margin-top:10px;border:0;border-radius:10px;font-weight:700;font-size:15px;cursor:pointer}
+.btn-watch{background:#6111e2;color:#fff}
+.loading-wrap{text-align:center;padding:50px 0}
+.spinner{width:40px;height:40px;border:4px solid #222;border-top:4px solid #22c55e;border-radius:50%;animation:spin.8s linear infinite;margin:auto auto 15px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.loading-text{color:#888;font-size:14px}
+.top-loader{height:3px;background:#22c55e;width:0;animation:loadbar 1.5s infinite;position:fixed;top:0;left:0;z-index:999}
+@keyframes loadbar{50%{width:70%}100%{width:100%}}
+@media(max-width:900px){.container{width:90%}}
+@media(max-width:600px){.container{width:100%}}
+</style>
+</head>
+<body>
+
+    
+<div class="top-loader" id="topLoader" style="display:none"></div>
+<div class="container">
+<h1 class="header-text">Live Football ⚽</h1>
+<div class="tabs">
+<button class="tab upcoming" onclick="switchTab('upcoming',this)">Upcoming & Live</button>
+<button class="tab finished inactive" onclick="switchTab('finished',this)">Finished</button>
+</div>
+<div class="break-notice">
+<div class="break-title">⚠️ Big Leagues on International Break</div>
+<div class="break-text">
+Premier League, LaLiga, Serie A, Bundesliga,<br>
+Ligue 1 and Champions League matches have<br>
+finished for now.
+</div>
+<div class="break-resume">
+They will resume on Friday 10th October 2026<br>
+— Liverpool vs Man City, Arsenal vs Leeds,<br>
+Real Madrid vs Villarreal, Barcelona vs Getafe.<br>
+Click on finish tab to check past match
+</div>
+</div>
+<!-- Matches come directly from the database API -->
+<div id="matches"></div>
+</div>
+<script>
+// ========== BACKEND API ==========
+const API_BASE="https://raymond-web-rho.vercel.app",
+      API_MATCHES=API_BASE+"/api/matches",
+      API_LIVE=API_BASE+"/api/live";
+
+let currentTab="upcoming";
+
+// ========== LOADING ==========
+function showLoading(){
+  topLoader.style.display="block";
+  matches.innerHTML='<div class="loading-wrap"><div class="spinner"></div><div class="loading-text">Loading matches...</div></div>'
+}
+function hideLoading(){topLoader.style.display="none"}
+
+// ========== WATCH LIVE ==========
+function watchLive(h,a){
+  location.href="https://www.youtube.com/results?search_query="+
+    encodeURIComponent(h+" vs "+a+" live")
+}
+
+// ========== DATE ==========
+function formatDate(d){
+  return new Date(d).toLocaleString("en-GB",{
+    weekday:"long",day:"numeric",month:"long",year:"numeric",
+    hour:"2-digit",minute:"2-digit",hour12:false
+  })
+}
+
+// ========== STATUS ==========
+function getBadge(m){
+  if(["IN_PLAY","LIVE","1H","2H"].includes(m.status))
+    return `<span class="badge live">${m.minute?m.minute+"'":"LIVE"}</span>`;
+  if(["PAUSED","HT"].includes(m.status))
+    return '<span class="badge" style="background:#eab308;color:#000">HALF TIME</span>';
+  if(["FT","FINISHED"].includes(m.status))
+    return '<span class="badge" style="background:#16a34a">FINISH</span>';
+  // FIX: Show time for TIMED/SCHEDULED/TODAY matches
+  return `<span class="badge">${new Date(m.date).toLocaleTimeString(
+    "en-GB",{hour:"2-digit",minute:"2-digit"}
+  )}</span>`
+}
+
+// ========== RENDER FROM DATABASE ==========
+function render(ms){
+  if(!ms?.length){
+    matches.innerHTML='<div style="text-align:center;padding:40px;color:#666">'+
+      'No match found within the last 9 days <br><button onclick="loadTab(currentTab)" style="margin-top:15px;padding:10px 20px;background:#22c55e;border:0;border-radius:8px;font-weight:800">Retry</button></div>';
+    return
+  }
+
+  let g={};
+  ms.forEach(m=>{
+    // FIX: Use toDateString for proper TODAY grouping
+    let d=new Date(m.date),
+        k=d.toDateString();
+    (g[k]??=[]).push(m)
+  });
+
+  let html="";
+
+  Object.keys(g)
+   .sort((a,b)=>currentTab==="finished"
+     ?new Date(g[b][0].date)-new Date(g[a][0].date)
+      :new Date(g[a][0].date)-new Date(g[b][0].date))
+   .forEach(k=>{
+
+      html+=`<div class="date-header">📅 ${
+        new Date(g[k][0].date).toLocaleDateString("en-GB",{
+          weekday:"long",day:"numeric",month:"long"
+        })
+      }</div>`;
+
+      g[k].sort((a,b)=>
+        +["IN_PLAY","LIVE","1H","2H"].includes(b.status)-
+        +["IN_PLAY","LIVE","1H","2H"].includes(a.status)
+      ).forEach(m=>{
+
+        let h=m.home?.name||"Home",
+            a=m.away?.name||"Away";
+
+        // FIX: If match not started today, show VS not 0-0
+        let isTodayNotStarted = ["TIMED","SCHEDULED"].includes(m.status) || (m.homeScore==null && m.awayScore==null);
+        let scoreText = isTodayNotStarted? "VS" : `${m.homeScore??0}-${m.awayScore??0}`;
+
+        html+=`
+        <div class="match-card">
+          <div class="league">${m.league||"Unknown League"}</div>
+          <div class="match-date">${formatDate(m.date)}</div>
+          <div class="teams">
+            <div class="team">
+              <img src="${m.home?.logo||""}"
+                   onerror="this.src='https://via.placeholder.com/50'">
+              <div class="team-name">${h}</div>
+            </div>
+            <div class="score-area">
+              <div class="score">${scoreText}</div>
+              ${getBadge(m)}
+            </div>
+            <div class="team">
+              <img src="${m.away?.logo||""}"
+                   onerror="this.src='https://via.placeholder.com/50'">
+              <div class="team-name">${a}</div>
+            </div>
+          </div>
+          <button class="btn btn-watch"
+            onclick='watchLive(${JSON.stringify(h)},${JSON.stringify(a)})'>
+            ▶ Watch Youtube Highlight
+          </button>
+        </div>`;
+      })
+    });
+  matches.innerHTML=html
+}
+
+// ========== FETCH DIRECTLY FROM DB API ==========
+async function fastFetch(tab){
+  let c=new AbortController();
+  setTimeout(()=>c.abort(),8000);
+
+  if(tab==="upcoming"){
+    let [a,b]=await Promise.all([
+      fetch(`${API_MATCHES}?tab=upcoming&t=${Date.now()}`,
+        {cache:"no-store",signal:c.signal}).then(r=>r.json()),
+      fetch(`${API_LIVE}?t=${Date.now()}`,
+        {cache:"no-store",signal:c.signal}).then(r=>r.json())
+    ]);
+    let db=a.matches||[],
+        live=b.matches||[];
+    // Put live matches first and prevent duplicates
+    if(live.length){
+      let ids=new Set(live.map(x=>String(x._id)));
+      db=db.filter(x=>!ids.has(String(x._id)));
+      return [...live,...db]
+    }
+    return db
+  }
+  let r=await fetch(
+    `${API_MATCHES}?tab=finished&t=${Date.now()}`,
+    {cache:"no-store",signal:c.signal}
+  );
+  return (await r.json()).matches||[]
+}
+
+// ========== LOAD ==========
+async function loadTab(tab){
+  currentTab=tab;
+  showLoading();
+  try{
+    // Fresh data only — NO localStorage
+    let fresh=await fastFetch(tab);
+    render(fresh);
+  }catch(e){
+    console.error("Backend error:",e);
+    matches.innerHTML=
+      '<div style="text-align:center;padding:40px;color:#888">'+
+      'Check Your Internet Connection <br>'+
+      '<button onclick="loadTab(currentTab)" style="margin-top:10px;padding:10px 20px;background:#22c55e;border:0;border-radius:8px">Retry</button></div>';
+  }finally{
+    hideLoading()
+  }
+}
+
+// ========== TAB SWITCH ==========
+function switchTab(tab,btn){
+   fetch(API_BASE+'/api/sync');
+  currentTab=tab;
+  document.querySelectorAll(".tab")
+   .forEach(x=>x.classList.add("inactive"));
+  btn.classList.remove("inactive");
+  loadTab(tab)
+}
+
+// ========== START ==========
+window.onload=()=>loadTab("upcoming");
+
+// Refresh directly from DB every 8 minutes
+setInterval(()=>loadTab(currentTab),480000);
+</script>
+</body>
+</html>
