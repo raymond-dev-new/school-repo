@@ -122,7 +122,7 @@
         <div class="logo">SCHOOL<span>INFO</span></div>
         <button id="btnSchool" class="active" onclick="showPage('school')">School News</button>
         <button id="btnNews" onclick="showPage('news')">Genaral News</button>
-        <button onclick="openLoginModal()" style="margin-left:auto">...</button>
+        <button onclick="openLoginModal()" style="margin-left:auto"></button>
     </div>
 </header>
 
@@ -162,7 +162,7 @@
     <div id="page-admin" style="display:none">
         <div class="adminBox">
             <h2>Admin Dashboard</h2>
-            <p style="color:#0a7a3b;font-weight:800">✅ Logged in as Admin</p>
+            <p style="color:#0a7a3b;font-weight:800">✅ Logged in </p>
             <input id="pass" type="password" placeholder="Manager Password" style="display:none">
             <label style="display:block;margin-top:14px;font-weight:800">Type of Post:</label>
             <select id="type">
@@ -180,7 +180,7 @@
             <p style="color:#333;font-size:15px"> </p>
             <button onclick="showPage('school')" style="background:#0a7a3b;color:#fff;border:0;padding:12px 20px;border-radius:999px;cursor:pointer;font-weight:800;font-size:14px">Go To School News To Delete</button>
             <br><br>
-            <button onclick="logoutManager()" style="background:#fff;border:1px solid #ddd;padding:12px 20px;border-radius:999px;cursor:pointer;font-weight:800;font-size:14px">Logout Admin</button>
+            <button onclick="logoutManager()" style="background:#fff;border:1px solid #ddd;padding:12px 20px;border-radius:999px;cursor:pointer;font-weight:800;font-size:14px">Logout</button>
         </div>
     </div>
 </div>
@@ -194,8 +194,8 @@
 
 <div id="loginModal" style="display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.5);z-index:100;align-items:center;justify-content:center">
     <div style="background:#fff;padding:24px;border-radius:18px;width:90%;max-width:380px;text-align:center">
-        <h3>Admin Login</h3>
-        <p style="color:#333;font-size:15px;font-weight:600">Enter Admin Password to continue</p>
+        <h3>Login</h3>
+        <p style="color:#333;font-size:15px;font-weight:600">Enter Password </p>
         <input id="loginPass" type="password" placeholder="Password" style="width:100%;padding:14px;border-radius:12px;border:1px solid #ddd;margin-top:10px;font-size:15px;font-weight:600">
         <p id="loginError" style="color:red;font-size:14px;font-weight:700;display:none">Wrong Password, try again</p>
         <button class="loadmore" style="width:100%" onclick="checkManagerPassword()">Login</button>
@@ -254,6 +254,7 @@
             body: JSON.stringify({ password: pass }),
             cache: "no-store"
         });
+        
         if (res.ok) {
             document.getElementById("pass").value = pass;
             closeLoginModal();
@@ -348,7 +349,7 @@
                         <p class="preview">${linkify(preview)}</p>
                         <p class="full" style="display:none">${linkify(content)}</p>
                         ${content.length > 350 ? `<span class="read" onclick="this.previousElementSibling.style.display='block';this.previousElementSibling.previousElementSibling.style.display='none';this.style.display='none'">Read More ↓</span>` : ""}
-                        ${p.externalLink ? `<a class="visit" href="${p.externalLink}" target="_blank">Visit Page / Chat on WhatsApp ↗</a>` : ""}
+                        ${p.externalLink ? `<a class="visit" href="${p.externalLink}" target="_blank">Visit Page ↗ </a>` : ""}
                         <button class="share" onclick="sharePost('${p.title.replace(/'/g, "")}')">📤 Share This News on WhatsApp</button>
                         ${isAdmin() ? `<button class="del" onclick="deletePost('${p._id}', '${p.title.replace(/'/g, "")}')">🗑 Delete This Post </button>` : ""}
                     </div>
@@ -399,22 +400,32 @@
         if (file) {
             const fd = new FormData();
             fd.append("image", file);
-            const r = await fetch(BASE + "/api/upload", { method: "POST", body: fd, cache: "no-store" });
+
+            const r = await fetch(BASE + "/api/upload", { 
+                method: "POST", 
+                body: fd, 
+                cache: "no-store" 
+            });
+
             const j = await r.json();
             imageUrl = j.url || "";
             imageKey = j.key || "";
         }
+
         const res = await fetch(BASE + "/api/posts", {
             method: "POST",
             headers: { "Content-Type": "application/json", "x-admin-pass": document.getElementById("pass").value, "Cache-Control": "no-cache" },
             body: JSON.stringify({ type: postType, title: postTitle, content: postContent, externalLink: postLink, imageUrl, imageKey }),
             cache: "no-store"
         });
+
         if (!res.ok) {
             document.getElementById("msg").innerText = "Failed - Check Password";
             return;
         }
-        document.getElementById("msg").innerText = "Posted Successfully! Everyone can now see it.";
+
+        document.getElementById("msg").innerText = "Posted Successfully!";
+        
         document.getElementById("title").value = "";
         document.getElementById("content").value = "";
         document.getElementById("content").style.height = "auto";
@@ -699,6 +710,7 @@
             `;
         }
         box.scrollIntoView({ behavior: "smooth" });
+        
         if (tool === "result") {
             showResultGuide('jamb', document.querySelector('.resultBtn'));
         }

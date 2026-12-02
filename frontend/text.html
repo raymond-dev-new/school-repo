@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Document</title>
+  <style>
+    body{
+      background-color: blue;
+    }
+  </style>
+</head>
+<body>
+
+            <select id="type">
+                 
+                <option value="schoolNews">Create Post for School News</option>
+                <option value="news">Create Post for News (Economy)</option>
+                <option value="news">Create Post for News (Economy)</option><option value="news">Create Post for News (Economy)</option><option value="news">Create Post for News (Economy)</option><option value="news">Create Post for News (Economy)</option><option value="news">Create Post for News (Economy)</option><option value="news">Create Post for News (Economy)</option><option value="news">Create Post for News (Economy)</option>
+            
+            </select>
+
+  <div style=" display: grid; align-items: center; justify-content: center; margin-top: 250px;">
+   
+    <input class="oinput" type="email" placeholder="email" style="padding: 10px; border-radius: 10px;">
+     
+     <input class="tinput" placeholder="number" type="number" style="padding: 10px; border-radius: 10px;  margin: 10px;">
+
+      <button style="padding: 10px; border-radius: 10px;"> Click </button>
+  </div>
+  
+  <script>
+
+   
+    const inputo = document.querySelector('.oinput')
+
+   const inputt = document.querySelector('.tinput')
+
+   document.querySelector('button')
+   .addEventListener('click', async () => {
+
+     const inputov = inputo.value.trim()
+     const inputtv = inputt.value.trim()
+
+    console.log(inputov, inputtv)
+
+    const response = await fetch('http://localhost:8000', {
+      method: "POST",
+      headers: { "Content-Type": "application/json"},
+      body: JSON.stringify({
+        inputov,
+        inputtv
+      })
+    })
+
+    const res = await response.json()
+
+    console.log(res)
+
+   })
+  </script>
+</body>
+</html>
