@@ -7,7 +7,7 @@ import cors from "cors";
 import dotenv from "dotenv";
 import { fileURLToPath } from 'url'
 import multer from "multer";
- import path from 'path'
+import path from 'path'
 import bordyparser from 'body-parser'
 import { S3Client, PutObjectCommand, DeleteObjectCommand } from "@aws-sdk/client-s3";
  const __filename = fileURLToPath(import.meta.url)
@@ -21,18 +21,18 @@ app.use(bordyparser.json());
 
 app.use(express.static(path.join(__dirname, 'frontend')))
 
-   app.use((req, res, next) => { console.log(` ${req.method} ${req.url}`); next(); })
+   app.use((req, res, next) => { 
+    console.log(` ${req.method} ${req.url}`); 
+    next(); 
+  })
 
    app.get('/', (req, res) => {
      res.sendFile(path.join(__dirname, 'frontend', 'index.html')); 
   })
 
 
-// Connect to MongoDB - where post titles and text are saved
 mongoose.connect(process.env.MONGO_URI);
 
-// Connect to Cloudflare R2 - where pictures are saved
-// Vercel does NOT serve pictures, Cloudflare does, so Vercel stays under 10GB
 const s3 = new S3Client({
   region: "auto",
   endpoint: process.env.R2_ENDPOINT,
@@ -66,6 +66,7 @@ app.post("/api/upload", upload.single("image"), async (req, res) => {
     Body: req.file.buffer,
     ContentType: req.file.mimetype,
   }));
+
   res.json({ url: `${process.env.R2_PUBLIC_URL}/${fileName}`, key: fileName });
 });
 
@@ -74,13 +75,15 @@ app.post("/api/verify", async (req, res) => {
   if (req.body.password === process.env.ADMIN_PASSWORD) {
     return res.json({ ok: true });
   }
+
   return res.status(401).json({ ok: false, error: "Wrong password" });
 });
 
 // CREATE POST
 app.post("/api/posts", async (req, res) => {
   if (req.headers["x-admin-pass"] !== process.env.ADMIN_PASSWORD) return res.status(401).json({ error: "Wrong password" });
-  res.json(await Post.create(req.body));
+  const post = await Post.create(req.body)
+  res.json(post);
 });
 
 // GET POSTS - 10 at a time + Search by Title
