@@ -1,0 +1,115 @@
+Got it. No more "student" at all. Now it's general — a news website for everybody.
+
+Here is your updated *one full file* — `info.html`:
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>About The Developer - School Info</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Inter,system-ui,sans-serif;background:#f0f2f5;color:#111;line-height:1.6;overflow-x:hidden}
+a{text-decoration:none}
+.top{position:fixed;top:0;left:0;right:0;z-index:50;background:rgba(255,255,255,.9);backdrop-filter:blur(10px);border-bottom:1px solid #eee}
+.top-in{max-width:900px;margin:auto;padding:12px 16px;display:flex;align-items:center;justify-content:space-between}
+.logo{font-weight:900;font-size:20px}.logo span{color:#0a7a3b}
+.top a{background:#0a7a3b;color:#fff;padding:8px 16px;border-radius:999px;font-weight:700;font-size:14px}
+.hero{max-width:900px;margin:90px auto 20px;padding:0 16px;animation:fadeUp .7s ease}
+.card{background:#fff;border-radius:22px;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.07)}
+.hero-card{padding:0}
+.hero-img{background:linear-gradient(135deg,#0a7a3b,#0fa84a,#0a7a3b);background-size:200% 200%;animation:grad 6s ease infinite;padding:32px 24px 24px;color:#fff;text-align:center}
+@keyframes grad{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}
+.avatar{width:110px;height:110px;border-radius:50%;background:#fff;color:#0a7a3b;font-size:48px;font-weight:900;display:flex;align-items:center;justify-content:center;margin:0 auto 14px;border:5px solid rgba(255,255,255,.35);box-shadow:0 8px 20px rgba(0,0,0,.2)}
+.hero-img h1{font-size:30px;line-height:1.2}
+.hero-img p{opacity:.9;margin-top:6px;font-size:15px}
+.badges{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:16px}
+.badges span{background:rgba(255,255,255,.2);padding:6px 12px;border-radius:999px;font-size:13px;font-weight:700}
+.body{padding:24px}
+.body h2{font-size:20px;margin:18px 0 8px}
+.body h2:first-child{margin-top:0}
+.body p{color:#444;font-size:16px}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-top:12px}
+.box{background:#f7fdf9;border:1px solid #e6f3ea;border-radius:16px;padding:16px;transition:.3s}
+.box:hover{transform:translateY(-3px);box-shadow:0 8px 20px rgba(0,0,0,.07)}
+.box b{font-size:16px}
+.box small{display:block;color:#555;margin-top:4px;font-size:14px}
+.project{border:1px solid #eee;border-radius:16px;padding:16px;margin-top:12px;display:flex;gap:14px;align-items:center}
+.project span{font-size:30px}
+.project b{font-size:16px}
+.project small{display:block;color:#666}
+.contact{background:#111;color:#fff;border-radius:18px;padding:22px;text-align:center;margin-top:20px}
+.contact h2{color:#fff}
+.contact p{color:#ccc;margin:6px 0 16px}
+.wa{display:block;background:#25D366;color:#fff;padding:14px;border-radius:999px;font-weight:800;font-size:16px;margin:10px 0;transition:.3s}
+.wa:hover{transform:scale(1.02)}
+.site{display:block;background:#fff;color:#111;padding:14px;border-radius:999px;font-weight:800;font-size:16px}
+.num{margin-top:12px;font-size:14px;color:#aaa}
+.num b{color:#fff}
+footer{text-align:center;padding:20px;color:#888;font-size:13px}
+@keyframes fadeUp{from{opacity:0;transform:translateY(15px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:600px){.grid{grid-template-columns:1fr}.hero-img h1{font-size:26px}.body{padding:18px}}
+</style>
+</head>
+<body>
+
+<div class="top">
+  <div class="top-in">
+    <div class="logo">SCHOOL<span>INFO</span></div>
+    <a href="https://raymond-web-rho.vercel.app">Visit Website ↗</a>
+  </div>
+</div>
+
+<div class="hero">
+  <div class="card hero-card">
+    <div class="hero-img">
+      <div class="avatar">R</div>
+      <h1>Raymond</h1>
+      <p>Developer & Founder of School Info</p>
+      <p style="font-size:14px;opacity:.8">Building simple, fast & useful websites for everybody in Nigeria 🇳🇬</p>
+      <div class="badges">
+        <span>💻 Web Developer</span>
+        <span>📱 Mobile Friendly</span>
+        <span>⚡ Fast Websites</span>
+      </div>
+    </div>
+
+    <div class="body">
+      <h2>👋 About Me</h2>
+      <p>Hello! I am <b>Raymond</b>, the developer behind <b>School Info</b>. I build websites that are simple to use, fast to load, and helpful for real people — for everybody.</p>
+      <p style="margin-top:10px">My goal is simple: make news, information, and useful tools easy for everyone to access on their phone, for free.</p>
+
+      <h2>✨ What I Do</h2>
+      <div class="grid">
+        <div class="box"><b>🌐 Website Development</b><small>I build clean, fast news, business & info websites.</small></div>
+        <div class="box"><b>📱 Mobile-First Design</b><small>Your site will look perfect on phone, tablet & computer.</small></div>
+        <div class="box"><b>📰 News & Info Websites</b><small>School News, General News, Football, Entertainment & more for everybody.</small></div>
+        <div class="box"><b>🚀 Fast & Smooth</b><small>No stress. Smooth design that loads fast even on low network.</small></div>
+      </div>
+
+      <h2>🏆 My Project</h2>
+      <div class="project">
+        <span>📰</span>
+        <div>
+          <b>School Info - News For Everybody</b>
+          <small>Latest News • School News • General News • Useful Tools & Info</small>
+        </div>
+      </div>
+
+      <div class="contact">
+        <h2>📞 Let's Work Together</h2>
+        <p>Do you need a website? Or do you want to talk about School Info? Message me directly on WhatsApp, I reply fast.</p>
+        <a class="wa" href="https://wa.me/2348115614822?text=Hello%20Raymond%2C%20I%20saw%20your%20School%20Info%20website%20and%20I%20want%20to%20talk%20to%20you." target="_blank">💬 Chat Me On WhatsApp</a>
+        <a class="site" href="https://raymond-web-rho.vercel.app">🌐 Visit My Website WildReaders For Novels Click</a>
+        <div class="num">Or call / WhatsApp: <b>08115614822</b></div>
+      </div>
+
+      <p style="text-align:center;margin-top:16px;font-size:14px;color:#888">Thank you for visiting School Info 💚<br>Share it with your friends!</p>
+    </div>
+  </div>
+</div>
+
+<footer>💚 School Info - News For Everybody • Developed by Raymond</footer>
+
+</body>
+</html>

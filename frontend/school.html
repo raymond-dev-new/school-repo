@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html>
 <head>
@@ -106,14 +107,38 @@
             .logo { font-size: 17px; }
             .nav button { font-size: 12px; padding: 7px 10px; }
         }
+        /* SIDEBAR ONLY - ADDED AT END OF STYLE, NOTHING OLD CHANGED */
+        #sideBtn{position:fixed;top:12px;left:12px;z-index:95;background:#fff;border:1px solid #ddd;width:42px;height:42px;border-radius:50%;font-size:22px;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.15); margin-top: 24px;}
+        #sidebarOverlay{display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.45);z-index:96;opacity:0;transition:opacity .3s ease}
+        #sidebarOverlay.show{display:block;opacity:1}
+        #sidebar{position:fixed;top:0;left:0;width:280px;max-width:85vw;height:100%;background:#fff;z-index:97;transform:translateX(-100%);transition:transform .32s cubic-bezier(.2,.8,.2,1);box-shadow:4px 0 24px rgba(0,0,0,.15);display:flex;flex-direction:column;overflow-y:auto}
+        #sidebar.open{transform:translateX(0)}
+        .sideHead{padding:18px 16px;background:linear-gradient(135deg,#0a7a3b,#0fa84a);color:#fff;display:flex;align-items:center;justify-content:space-between}
+        .sideHead b{font-size:20px;font-weight:900}
+        .sideClose{background:rgba(255,255,255,.2);border:0;color:#fff;font-size:20px;width:34px;height:34px;border-radius:50%;cursor:pointer}
+        .sideLinks{padding:10px 0;display:flex;flex-direction:column}
+        .sideLinks a{display:flex;align-items:center;gap:12px;padding:13px 16px;text-decoration:none;color:#111;font-size:16px;font-weight:700;border-bottom:1px solid #f0f0f0}
+        .sideLinks a:active{background:#eafff1;color:#0a7a3b}
+        .sideFoot{margin-top:auto;padding:14px 16px;color:#888;font-size:13px;text-align:center;border-top:1px solid #eee}
     </style>
 </head>
 <body>
 
-   <script>(function(s){s.dataset.zone='12352786',s.src='https://n6wxm.com/vignette.min.js'})([document.documentElement, document.body].filter(Boolean).pop().appendChild(document.createElement('script')))</script>
+     <script>(function(s){s.dataset.zone='12352786',s.src='https://n6wxm.com/vignette.min.js'})([document.documentElement, document.body].filter(Boolean).pop().appendChild(document.createElement('script')))</script>
 
- 
-   
+<!-- SIDEBAR ONLY - ADDED AFTER BODY, NOTHING OLD CHANGED -->
+<button id="sideBtn" onclick="openSidebar()">☰</button>
+<div id="sidebarOverlay" onclick="closeSidebar()"></div>
+<aside id="sidebar">
+  <div class="sideHead"><b>SCHOOL INFO</b><button class="sideClose" onclick="closeSidebar()">✕</button></div>
+  <div class="sideLinks">
+    <a href="#" onclick="closeSidebar();showPage('school');return false;"><span>🏠</span> School News</a>
+    <a href="news.html"><span>📰</span> General News</a>
+    <a href="info.html"><span>🌍</span> Contact Us</a>
+  </div>
+  <div class="sideFoot">💚 School Info - Made for Students</div>
+</aside>
+
 <header>
     <div class="nav">
         <div class="logo">SCHOOL<span>INFO</span></div>
@@ -194,9 +219,9 @@
     </div>
 </div>
 
- <script data-cfasync="false" src="https://czernik.org/14/a47a64b1e2742a1242c1e29d5c0332e5"></script>
+  <script data-cfasync="false" src="https://czernik.org/14/a47a64b1e2742a1242c1e29d5c0332e5"></script>
 
-  <script>
+    <script>
   atOptions = {
     'key' : '1a7e160b9a363952b52e9ce9c640f1c5',
     'format' : 'iframe',
@@ -855,7 +880,16 @@
     }
     loadPosts("schoolNews", 1, true);
 </script>
+<!-- SIDEBAR ONLY - ADDED AT END, NOTHING OLD CHANGED -->
 <script>
+function openSidebar(){document.getElementById("sidebar").classList.add("open");document.getElementById("sidebarOverlay").classList.add("show");document.body.style.overflow="hidden";}
+function closeSidebar(){document.getElementById("sidebar").classList.remove("open");document.getElementById("sidebarOverlay").classList.remove("show");document.body.style.overflow="";}
+document.addEventListener("keydown",function(e){if(e.key==="Escape")closeSidebar();});
+let _sx=0;document.addEventListener("touchstart",function(e){_sx=e.touches[0].clientX},{passive:true});
+document.addEventListener("touchend",function(e){let dx=e.changedTouches[0].clientX-_sx;if(document.getElementById("sidebar").classList.contains("open")&&dx<-70)closeSidebar();},{passive:true});
+</script>
+
+   <script>
 (function(vtr){
 var d = document,
     s = d.createElement('script'),
@@ -880,5 +914,6 @@ s.referrerPolicy = 'no-referrer-when-downgrade';
 l.parentNode.insertBefore(s, l);
 })({})
 </script>
+
 </body>
 </html>
