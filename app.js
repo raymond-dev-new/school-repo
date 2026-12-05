@@ -114,27 +114,5 @@ app.delete("/api/posts/:id", async (req, res) => {
   res.json({ ok: true });
 });
 
-// DELETE - Only Admin can delete ONE particular post
-app.delete("/api/posts/:id", async (req, res) => {
-  // THIS line must be INSIDE here, not at top of file
-  if (req.headers["x-admin-pass"] !== process.env.ADMIN_PASS) {
-    return res.status(401).send("Not Admin");
-  }
-
-  try {
-    const post = await Post.findById(req.params.id);
-    if (!post) return res.status(404).send("Not found");
-
-    // Delete picture from Cloudflare if it has one
-    if (post.imageKey) {
-      // your Cloudflare delete code here
-    }
-
-    await Post.findByIdAndDelete(req.params.id);
-    res.send({ ok: true });
-  } catch (e) {
-    res.status(500).send("Delete failed");
-  }
-});
 
 app.listen(process.env.PORT || 3000, () => console.log(`Server is running on port ${process.env.PORT}`));
