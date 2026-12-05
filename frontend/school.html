@@ -64,12 +64,22 @@
         .adminBox input, .adminBox select, .adminBox textarea { width: 100%; padding: 12px; border-radius: 12px; border: 1px solid #ddd; margin-top: 10px; font-size: 15px; font-weight: 500; }
         .adminBox label { font-size: 15px; font-weight: 700; }
         #content { overflow: hidden; resize: none; min-height: 150px; }
-        .cvPaper { background: #fff; border: 1px solid #ddd; border-radius: 12px; padding: 20px; margin-top: 14px; font-family: Arial, sans-serif; color: #111; }
-        .cvPaper h1 { margin: 0; font-size: 24px; text-transform: uppercase; font-weight: 900; }
-        .cvPaper .cvTitle { color: #0a7a3b; font-weight: 700; font-size: 16px; margin: 4px 0 10px; }
-        .cvPaper .cvContact { color: #333; font-size: 14px; font-weight: 600; border-bottom: 2px solid #0a7a3b; padding-bottom: 10px; margin-bottom: 14px; }
-        .cvPaper h3 { margin: 14px 0 6px; font-size: 15px; text-transform: uppercase; color: #0a7a3b; border-bottom: 1px solid #eee; padding-bottom: 4px; }
-        .cvPaper p { white-space: pre-wrap; line-height: 1.6; font-size: 15px; font-weight: 500; margin: 0; }
+        /* ===== PROFESSIONAL CV - CORPORATE STANDARD - ONLY CV CHANGED ===== */
+        .cvFormLabel { display: block; margin: 14px 0 2px; font-size: 13px; font-weight: 800; color: #111; text-transform: uppercase; letter-spacing: .4px; }
+        .cvPaper { background: #ffffff; border: 1px solid #d9d9d9; border-radius: 4px; padding: 0; margin-top: 16px; font-family: "Calibri", "Segoe UI", Arial, sans-serif; color: #1a1a1a; box-shadow: 0 8px 30px rgba(0,0,0,.08); overflow: hidden; }
+        .cvHeader { background: #0f2a44; color: #ffffff; padding: 28px 32px 22px; }
+        .cvHeader h1 { margin: 0; font-size: 30px; line-height: 1.1; text-transform: uppercase; font-weight: 800; letter-spacing: .5px; color: #ffffff; }
+        .cvHeader .cvTitle { color: #c9d6e3; font-weight: 600; font-size: 14px; margin: 8px 0 0; text-transform: uppercase; letter-spacing: 1.8px; }
+        .cvHeader .cvContact { color: #ffffff; font-size: 12.5px; font-weight: 500; margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,.22); line-height: 1.7; }
+        .cvBody { padding: 24px 32px 28px; }
+        .cvPaper h3 { margin: 22px 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: 1.6px; color: #0f2a44; border-bottom: 2px solid #0f2a44; padding-bottom: 6px; font-weight: 800; }
+        .cvPaper h3:first-child { margin-top: 0; }
+        .cvPaper p { white-space: pre-wrap; line-height: 1.65; font-size: 14px; font-weight: 400; margin: 0; color: #222; }
+        .cvPaper .cvJobLine { font-weight: 700; font-size: 14px; color: #111; margin: 10px 0 2px; }
+        .cvPaper .cvMeta { font-size: 12.5px; color: #666; margin-bottom: 4px; }
+        .cvSkillsList { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 6px; }
+        .cvSkillsList li { background: #eef2f6; border: 1px solid #dbe3ec; color: #0f2a44; font-size: 12.5px; font-weight: 600; padding: 5px 10px; border-radius: 999px; }
+        .cvFooter { margin-top: 24px; padding-top: 12px; border-top: 1px solid #e5e5e5; font-size: 11px; color: #777; text-align: center; }
         #imgModal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.92); z-index: 200; align-items: center; justify-content: center; flex-direction: column; }
         #imgModal img { max-width: 95%; max-height: 88%; object-fit: contain; border-radius: 10px; }
         #imgModal span { color: #fff; font-size: 15px; font-weight: 700; margin-top: 14px; cursor: pointer; background: #0a7a3b; padding: 10px 22px; border-radius: 999px; }
@@ -99,8 +109,9 @@
             .resultBtn { padding: 9px 13px; font-size: 13px; }
             .pqBox { padding: 12px; font-size: 14px; }
             .pqOption { font-size: 14px; padding: 10px; }
-            .cvPaper { padding: 16px; }
-            .cvPaper h1 { font-size: 21px; }
+            .cvHeader { padding: 22px 18px 18px; }
+            .cvHeader h1 { font-size: 24px; }
+            .cvBody { padding: 18px 18px 22px; }
         }
         @media (max-width: 360px) {
             .tools { grid-template-columns: 1fr 1fr; }
@@ -124,13 +135,13 @@
 </head>
 <body>
 
-     <script>(function(s){s.dataset.zone='12352786',s.src='https://n6wxm.com/vignette.min.js'})([document.documentElement, document.body].filter(Boolean).pop().appendChild(document.createElement('script')))</script>
+    <script>(function(s){s.dataset.zone='12352786',s.src='https://n6wxm.com/vignette.min.js'})([document.documentElement, document.body].filter(Boolean).pop().appendChild(document.createElement('script')))</script>
 
 <!-- SIDEBAR ONLY - ADDED AFTER BODY, NOTHING OLD CHANGED -->
 <button id="sideBtn" onclick="openSidebar()">☰</button>
 <div id="sidebarOverlay" onclick="closeSidebar()"></div>
 <aside id="sidebar">
-  <div class="sideHead"><b>SCHOOL INFO</b><button class="sideClose" onclick="closeSidebar()">✕</button></div>
+  <div class="sideHead"><b>WEB NEWS</b><button class="sideClose" onclick="closeSidebar()">✕</button></div>
   <div class="sideLinks">
     <a href="#" onclick="closeSidebar();showPage('school');return false;"><span>🏠</span> School News</a>
     <a href="news.html"><span>📰</span> General News</a>
@@ -141,7 +152,7 @@
 
 <header>
     <div class="nav">
-        <div class="logo">SCHOOL<span>INFO</span></div>
+        <div class="logo">WEB<span>NEWS</span></div>
         <button id="btnSchool" class="active" onclick="showPage('school')">School News</button>
         <button id="btnNews" onclick="showPage('news')">Genaral News</button>
         <button onclick="openLoginModal()" style="margin-left:auto"></button>
@@ -203,7 +214,7 @@
         </div>
     </div>
 </div>
-<footer>💚 School Info - Made for Students in Nigeria<br>Free Tools • Calculators • Past Questions • Latest News<br><span style="font-size:13px">Share this site with your friends!</span></footer>
+<footer>💚 Web News - Made for News Information <br>Free Tools • Calculators • Past Questions • Latest News<br><span style="font-size:13px">Share this site with your friends!</span></footer>
 <div id="imgModal" onclick="closeFullImage()">
     <img id="fullImg" src="">
     <span onclick="closeFullImage()">✕ Close - Click Anywhere To Close</span>
@@ -219,7 +230,7 @@
     </div>
 </div>
 
-  <script data-cfasync="false" src="https://czernik.org/14/a47a64b1e2742a1242c1e29d5c0332e5"></script>
+ <script data-cfasync="false" src="https://czernik.org/14/a47a64b1e2742a1242c1e29d5c0332e5"></script>
 
     <script>
   atOptions = {
@@ -246,7 +257,7 @@
   <script async fetchpriority="high" data-cfasync="false" src="https://czernik.org/21/c2de330ea3282591ec74fc47581ebe07"></script>
 <div id="container-c2de330ea3282591ec74fc47581ebe07"></div>
 
-
+  
 <script>
     let pageSchool = 1;
     let pageNews = 1;
@@ -706,15 +717,31 @@
         if (tool === "cv") {
             box.innerHTML = `
                 <div class="calc">
-                    <h3>CV Maker - Fill Your Details</h3>
-                    <input id="cvName" placeholder="Full Name - e.g. Sunday Raymond">
-                    <input id="cvJob" placeholder="Job Title - e.g. Student / Teacher / Shop Assistant">
-                    <input id="cvPhone" placeholder="Phone / WhatsApp - e.g. 081XXXXXXX">
-                    <input id="cvEmail" placeholder="Email (optional)">
-                    <input id="cvSchool" placeholder="School / Education - e.g. Edo State University">
-                    <textarea id="cvSkills" placeholder="Skills - e.g. Computer, Tailoring, Driving"></textarea>
-                    <textarea id="cvExp" placeholder="Experience / About You - e.g. I worked at..."></textarea>
-                    <button class="loadmore" onclick="generateCV()">Generate My CV ↓</button>
+                    <h3>Professional CV Maker - For Big Companies</h3>
+                    <p style="font-size:14px;color:#444">Fill in your details correctly. Use full sentences for your summary and experience. This format is accepted by big companies.</p>
+                    <label class="cvFormLabel">Full Name *</label>
+                    <input id="cvName" placeholder="e.g. Sunday Raymond">
+                    <label class="cvFormLabel">Job Title You Are Applying For *</label>
+                    <input id="cvJob" placeholder="e.g. Administrative Assistant / Graduate Trainee / Teacher">
+                    <label class="cvFormLabel">Phone / WhatsApp *</label>
+                    <input id="cvPhone" placeholder="e.g. +234 801 234 5678">
+                    <label class="cvFormLabel">Email Address</label>
+                    <input id="cvEmail" placeholder="e.g. yourname@gmail.com">
+                    <label class="cvFormLabel">Address / Location</label>
+                    <input id="cvAddress" placeholder="e.g. Benin City, Edo State, Nigeria">
+                    <label class="cvFormLabel">LinkedIn / Portfolio (Optional)</label>
+                    <input id="cvLink" placeholder="e.g. linkedin.com/in/yourname">
+                    <label class="cvFormLabel">Professional Summary</label>
+                    <textarea id="cvSummary" rows="4" placeholder="Write 2-3 lines about yourself. Example: Motivated and detail-oriented graduate with strong communication and computer skills. Seeking an opportunity to contribute to a reputable organisation..."></textarea>
+                    <label class="cvFormLabel">Work Experience</label>
+                    <textarea id="cvExp" rows="5" placeholder="Job Title - Company Name - Year&#10;Example:&#10;Sales Assistant - XYZ Store - 2023 to 2024&#10;- Attended to customers and managed daily sales records"></textarea>
+                    <label class="cvFormLabel">Education</label>
+                    <textarea id="cvSchool" rows="4" placeholder="Example:&#10;B.Sc. Computer Science - Edo State University - 2020 to 2024&#10;WAEC - Your Secondary School - 2019"></textarea>
+                    <label class="cvFormLabel">Skills (Separate with comma)</label>
+                    <textarea id="cvSkills" rows="3" placeholder="e.g. Microsoft Word, Excel, Communication, Customer Service, Time Management"></textarea>
+                    <label class="cvFormLabel">Certifications / Languages (Optional)</label>
+                    <input id="cvExtra" placeholder="e.g. Computer Certificate, English - Fluent">
+                    <button class="loadmore" onclick="generateCV()">Generate My Professional CV ↓</button>
                     <div id="cvPreview"></div>
                 </div>
             `;
@@ -827,22 +854,39 @@
         document.getElementById("waecResult").innerHTML = `<div class="jambResult">${html}<hr><b>Total Credits: ${credits} / 5</b><br>${remark}</div>`;
     }
     function generateCV() {
-        const name = document.getElementById("cvName").value || "Your Name";
-        const job = document.getElementById("cvJob").value || "";
-        const phone = document.getElementById("cvPhone").value || "";
-        const email = document.getElementById("cvEmail").value || "";
-        const school = document.getElementById("cvSchool").value || "";
-        const skills = document.getElementById("cvSkills").value || "";
-        const exp = document.getElementById("cvExp").value || "";
+        const name = document.getElementById("cvName").value.trim() || "Your Name";
+        const job = document.getElementById("cvJob").value.trim() || "Professional";
+        const phone = document.getElementById("cvPhone").value.trim() || "";
+        const email = document.getElementById("cvEmail").value.trim() || "";
+        const address = document.getElementById("cvAddress") ? document.getElementById("cvAddress").value.trim() : "";
+        const link = document.getElementById("cvLink") ? document.getElementById("cvLink").value.trim() : "";
+        const summary = document.getElementById("cvSummary") ? document.getElementById("cvSummary").value.trim() : "";
+        const school = document.getElementById("cvSchool").value.trim() || "";
+        const skillsRaw = document.getElementById("cvSkills").value.trim() || "";
+        const exp = document.getElementById("cvExp").value.trim() || "";
+        const extra = document.getElementById("cvExtra") ? document.getElementById("cvExtra").value.trim() : "";
         if (!document.getElementById("cvName").value || !document.getElementById("cvPhone").value) { alert("Please add at least your Name and Phone"); return; }
+        const skillsList = skillsRaw ? skillsRaw.split(",").map(s => s.trim()).filter(Boolean).map(s => "<li>" + s + "</li>").join("") : "<li>Not added</li>";
+        const contactLine = [phone, email, address, link].filter(Boolean).join(" &nbsp;|&nbsp; ");
         document.getElementById("cvPreview").innerHTML = `
             <div class="cvPaper" id="cvToPrint">
-                <h1>${name}</h1>
-                <div class="cvTitle">${job}</div>
-                <div class="cvContact">📞 ${phone} ${email ? " | ✉️ " + email : ""}</div>
-                <h3>About Me</h3><p>${exp || "Hardworking and ready to learn."}</p>
-                <h3>Education</h3><p>${school || "Not added"}</p>
-                <h3>Skills</h3><p>${skills || "Not added"}</p>
+                <div class="cvHeader">
+                    <h1>${name}</h1>
+                    <div class="cvTitle">${job}</div>
+                    <div class="cvContact">${contactLine}</div>
+                </div>
+                <div class="cvBody">
+                    <h3>Professional Summary</h3>
+                    <p>${summary || "Motivated and results-driven professional with strong communication, organisational and problem-solving skills. Committed to delivering excellent work and contributing positively to the growth of a reputable organisation."}</p>
+                    <h3>Work Experience</h3>
+                    <p>${exp || "No work experience added yet. Add your previous job, role and achievements to strengthen your CV."}</p>
+                    <h3>Education</h3>
+                    <p>${school || "Not added"}</p>
+                    <h3>Core Skills</h3>
+                    <ul class="cvSkillsList">${skillsList}</ul>
+                    ${extra ? `<h3>Certifications & Languages</h3><p>${extra}</p>` : ""}
+                    <div class="cvFooter">References available on request.</div>
+                </div>
             </div>
             <button class="cvBtn cvBtnGreen" onclick="downloadCVImage()">📸 Save CV as Picture to Gallery</button>
             <button class="cvBtn cvBtnBlack" onclick="printCV()">Download / Print This CV as PDF</button>
@@ -853,7 +897,7 @@
     function printCV() {
         const cvHtml = document.getElementById("cvToPrint").outerHTML;
         const w = window.open("", "_blank");
-        w.document.write(`<html><head><title>CV</title><style>body{font-family:Arial,sans-serif;padding:20px;color:#111;font-size:15px;font-weight:500}.cvPaper h1{font-size:26px;text-transform:uppercase;margin:0}.cvTitle{color:#0a7a3b;font-weight:800;margin:6px 0}.cvContact{border-bottom:3px solid #0a7a3b;padding-bottom:10px;margin-bottom:15px}h3{color:#0a7a3b;text-transform:uppercase;font-size:15px;border-bottom:1px solid #ddd;padding-bottom:4px}p{white-space:pre-wrap;line-height:1.6}</style></head><body>${cvHtml}</body></html>`);
+        w.document.write(`<html><head><title>CV - Professional Curriculum Vitae</title><style>body{font-family:Calibri,Arial,sans-serif;padding:0;margin:0;color:#1a1a1a;font-size:14px}.cvPaper{max-width:800px;margin:auto}.cvHeader{background:#0f2a44;color:#fff;padding:28px 32px 22px}.cvHeader h1{font-size:30px;text-transform:uppercase;margin:0;letter-spacing:.5px}.cvTitle{color:#c9d6e3;font-weight:600;font-size:14px;margin-top:8px;text-transform:uppercase;letter-spacing:1.8px}.cvContact{margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,.22);line-height:1.7;font-size:12.5px}.cvBody{padding:24px 32px 28px}.cvPaper h3{color:#0f2a44;text-transform:uppercase;font-size:12px;letter-spacing:1.6px;border-bottom:2px solid #0f2a44;padding-bottom:6px;margin:22px 0 8px}.cvPaper h3:first-child{margin-top:0}p{white-space:pre-wrap;line-height:1.65;font-size:14px}.cvSkillsList{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:6px}.cvSkillsList li{background:#eef2f6;border:1px solid #dbe3ec;color:#0f2a44;font-size:12.5px;font-weight:600;padding:5px 10px;border-radius:999px}.cvFooter{margin-top:24px;padding-top:12px;border-top:1px solid #e5e5e5;font-size:11px;color:#777;text-align:center}@media print{body{margin:0}.cvPaper{box-shadow:none;border:0}}</style></head><body>${cvHtml}</body></html>`);
         w.document.close();
         setTimeout(() => { w.print(); }, 300);
     }
@@ -889,7 +933,7 @@ let _sx=0;document.addEventListener("touchstart",function(e){_sx=e.touches[0].cl
 document.addEventListener("touchend",function(e){let dx=e.changedTouches[0].clientX-_sx;if(document.getElementById("sidebar").classList.contains("open")&&dx<-70)closeSidebar();},{passive:true});
 </script>
 
-   <script>
+ <script>
 (function(vtr){
 var d = document,
     s = d.createElement('script'),
@@ -913,7 +957,7 @@ s.async = true;
 s.referrerPolicy = 'no-referrer-when-downgrade';
 l.parentNode.insertBefore(s, l);
 })({})
-</script>
+</script> 
 
 </body>
 </html>
