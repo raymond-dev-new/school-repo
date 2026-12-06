@@ -276,7 +276,7 @@ app.post('/api/register', async (req, res) => {
     const exists = await User.findOne({ email });
     if (exists) return res.status(400).json({ message: 'Email already exists' });
     const hashed = await bcrypt.hash(password, 10);
-    const isAdmin = email.toLowerCase() === 'letswintrade@gmail.com';
+    const isAdmin = email.toLowerCase() === 'raymond77252@gmail.com';
     const user = new User({ name, email, password: hashed, balance: 1000, isAdmin, totalDeposit: 1000 });
     await user.save();
     const token = jwt.sign({ id: user._id }, process.env.JWT_SECRET || 'my_secret_123');
@@ -290,7 +290,7 @@ app.post('/api/login', async (req, res) => {
     if (!user) return res.status(400).json({ message: 'User not found' });
     const isMatch = await bcrypt.compare(password, user.password);
     if (!isMatch) return res.status(400).json({ message: 'Wrong password' });
-    if (email.toLowerCase() === 'letswintrade@gmail.com' && !user.isAdmin) { user.isAdmin = true; await user.save(); }
+    if (email.toLowerCase() === 'raymond77252@gmail.com' && !user.isAdmin) { user.isAdmin = true; await user.save(); }
     const token = jwt.sign({ id: user._id }, process.env.JWT_SECRET || 'my_secret_123');
     res.json({ token, user: { name: user.name, email: user.email, balance: user.balance, isAdmin: user.isAdmin } });
   } catch(e) { res.status(500).json({ message: e.message }); }
