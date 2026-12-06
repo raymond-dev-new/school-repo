@@ -33,7 +33,26 @@ app.use(express.static(path.join(__dirname, 'frontend')))
   })
 
 
-mongoose.connect(process.env.MONGO_URI);
+//mongoose.connect(process.env.MONGO_URI);
+
+
+let isDBConnected = false;
+let cached = { conn: null, promise: null };
+async function connectDB() {
+  if (cached.conn) { isDBConnected = true; return cached.conn; }
+  if (!cached.promise) {
+    const uri = process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/nano_broker';
+    cached.promise = mongoose.connect(uri, { serverSelectionTimeoutMS: 5000, bufferCommands: true }).then(m => {
+      isDBConnected = true; console.log('✅ DB Connected'); return m;
+    }).catch(err => { cached.promise = null; isDBConnected = false; console.log('❌ DB Failed:', err.message); throw err; });
+  }
+  cached.conn = await cached.promise; return cached.conn;
+}
+connectDB().catch(() => console.log('⚠️ Started without DB'));
+app.use('/api', async (req, res, next) => {
+  if (isDBConnected) return next();
+  try { await connectDB(); next(); } catch(e){ return res.status(500).json({ msg: "DB not connected - run mongod" }) }
+});
 
 const s3 = new S3Client({
   region: "auto",
@@ -121,10 +140,6 @@ app.delete("/api/posts/:id", async (req, res) => {
 
 
 
-
-
-let isDBConnected = false;
-let cached = { conn: null, promise: null };
 
 
 const UserSchema = new mongoose.Schema({
@@ -359,15 +374,12 @@ app.post('/api/withdraw', auth, async (req, res) => {
 });
 app.get('/api/prices', (req, res) => { res.json({ prices: livePrices }); });
 
-// ---------- REAL CANDLES ----------
 let candleCache = {};
-let candleFetching = {};
+// FIXED V12: Always clear fetching flag, even on success
 async function fetchRealCandles(symbol, timeframe) {
   const key = symbol + '_' + timeframe;
   const now = Date.now();
   if (candleCache[key] && now - candleCache[key].time < 60000) return candleCache[key].candles;
-  if (candleFetching[key]) return candleCache[key]?.candles || null;
-  candleFetching[key] = true;
   try {
     let candles = null;
     let source = 'simulated';
@@ -399,7 +411,6 @@ async function fetchRealCandles(symbol, timeframe) {
       return candles;
     }
   } catch(e) { console.log('Real candles fetch failed', symbol, e.message); }
-  candleFetching[key] = false;
   return null;
 }
 function getSimulatedCandles(symbol, timeframe) {
@@ -423,7 +434,8 @@ function getSimulatedCandles(symbol, timeframe) {
     }
     candleCache[key] = { time: Date.now(), candles, source: 'simulated' };
   }
-  return candleCache[key].candles;
+  // Return a COPY so frontend mutation does not corrupt cache for other pairs
+  return candleCache[key].candles.map(c => ({ ...c }));
 }
 app.get('/api/candles/:symbol', async (req, res) => {
   const symbol = req.params.symbol;
@@ -440,7 +452,7 @@ app.get('/api/candles/:symbol', async (req, res) => {
   res.json(sim);
 });
 app.get('/api/candles-source', (req, res) => {
-  res.json({ hasTwelveKey: !!process.env.TWELVE_DATA_API_KEY, message: process.env.TWELVE_DATA_API_KEY ? 'Using REAL TwelveData candles' : 'NO API KEY - using simulated candles. Add TWELVE_DATA_API_KEY to .env for real MT5 candles.' });
+  res.json({ hasTwelveKey: !!process.env.TWELVE_DATA_API_KEY, message: process.env.TWELVE_DATA_API_KEY ? 'Using REAL TwelveData candles' : 'NO API KEY - using simulated candles. Add TWELVE_DATA_API_KEY to .env for real candles.' });
 });
 
 app.post('/api/trade/open', auth, async (req, res) => {
@@ -492,10 +504,6 @@ app.get('/api/trades/history', auth, async (req, res) => {
   const trades = await Trade.find({ userId: req.userId, status: 'CLOSED' }).sort({ closedAt: -1 }).limit(50);
   res.json(trades);
 });
-
-// ---------- NEW V10 ONLY: DAILY HISTORY LIKE EXNESS ----------
-// Groups closed trades by day (closedAt). Every close - manual, TP, SL - updates this automatically
-// because closeTradeInternal sets closedAt + profit before saving.
 app.get('/api/history/daily', auth, async (req, res) => {
   try {
     const trades = await Trade.find({ userId: req.userId, status: 'CLOSED' }).sort({ closedAt: -1 }).lean();
@@ -503,7 +511,7 @@ app.get('/api/history/daily', auth, async (req, res) => {
     let totalProfit = 0, totalWins = 0, totalLosses = 0, totalTrades = trades.length;
     for (let t of trades) {
       const d = t.closedAt ? new Date(t.closedAt) : new Date(t.createdAt);
-      const dateKey = d.toISOString().slice(0, 10); // YYYY-MM-DD
+      const dateKey = d.toISOString().slice(0, 10);
       if (!byDay[dateKey]) byDay[dateKey] = { date: dateKey, profit: 0, wins: 0, losses: 0, trades: 0, winProfit: 0, lossProfit: 0 };
       byDay[dateKey].profit += t.profit;
       byDay[dateKey].trades += 1;
@@ -511,7 +519,6 @@ app.get('/api/history/daily', auth, async (req, res) => {
       else { byDay[dateKey].losses += 1; byDay[dateKey].lossProfit += t.profit; totalLosses++; }
       totalProfit += t.profit;
     }
-    // Sort newest first, limit to last 30 days
     const days = Object.values(byDay).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 30).map(d => ({
       date: d.date,
       profit: parseFloat(d.profit.toFixed(4)),
@@ -521,25 +528,13 @@ app.get('/api/history/daily', auth, async (req, res) => {
       winRate: d.trades ? Math.round((d.wins / d.trades) * 100) : 0,
       winProfit: parseFloat(d.winProfit.toFixed(4)),
       lossProfit: parseFloat(d.lossProfit.toFixed(4)),
-      // For frontend label
       label: d.date === new Date().toISOString().slice(0, 10) ? 'Today' : d.date === new Date(Date.now() - 86400000).toISOString().slice(0, 10) ? 'Yesterday' : d.date
     }));
-    // Today summary for top card
     const todayKey = new Date().toISOString().slice(0, 10);
     const today = byDay[todayKey] || { date: todayKey, profit: 0, trades: 0, wins: 0, losses: 0 };
-    res.json({
-      todayProfit: parseFloat(today.profit.toFixed(4)),
-      todayTrades: today.trades,
-      todayWins: today.wins,
-      todayLosses: today.losses,
-      totalProfit: parseFloat(totalProfit.toFixed(4)),
-      totalWins, totalLosses, totalTrades,
-      winRate: totalTrades ? Math.round((totalWins / totalTrades) * 100) : 0,
-      days
-    });
+    res.json({ todayProfit: parseFloat(today.profit.toFixed(4)), todayTrades: today.trades, todayWins: today.wins, todayLosses: today.losses, totalProfit: parseFloat(totalProfit.toFixed(4)), totalWins, totalLosses, totalTrades, winRate: totalTrades ? Math.round((totalWins / totalTrades) * 100) : 0, days });
   } catch(e) { res.status(500).json({ message: e.message }); }
 });
-
 app.get('/api/leaderboard', auth, async (req, res) => {
   const top = await User.find({}).sort({ totalProfit: -1 }).limit(10).select('name balance totalProfit totalDeposit');
   res.json(top.map((u, i) => ({ rank: i + 1, name: u.name, balance: u.balance, totalProfit: u.totalProfit, badge: i === 0 ? '👑 KING' : i === 1 ? '🥈' : i === 2 ? '🥉' : '⭐' })));
@@ -560,8 +555,5 @@ app.post('/api/admin/bonus', auth, adminOnly, async (req, res) => {
   user.balance += parseFloat(amount); await user.save();
   res.json({ message: `Gave $${amount} bonus to ${user.name}` });
 });
-
-
-
 
 app.listen(process.env.PORT || 3000, () => console.log(`Server is running on port ${process.env.PORT}`));
