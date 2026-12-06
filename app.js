@@ -137,10 +137,20 @@ app.delete("/api/posts/:id", async (req, res) => {
 
 
 
+// ============================================================
+// WEB BROKER - BACKEND - V14 - CONFIG AT TOP ONLY, NO .env
+// Edit CONFIG below only. No process.env anywhere.
+// ==========================================================
 
-
-
-
+// ---------- CONFIG - EDIT HERE ONLY ----------
+const CONFIG = {
+  MONGO_URI: 'mongodb://127.0.0.1:27017/nano_broker',
+  JWT_SECRET: 'oytrzrtxyughiuytreljtrtuhiuytryuiohuyfihuytuiy',
+  TWELVE_DATA_API_KEY: '4aeb650186e943beb57e029c29f3d279',
+  PORT: 5000,
+  ADMIN_EMAIL: 'raymond77252@gmail.com'
+};
+// ---------------------------------------------
 
 const UserSchema = new mongoose.Schema({
   name: { type: String, default: 'Trader' },
@@ -209,10 +219,10 @@ async function updateCryptoPrices() {
   } catch(e) { livePrices['BTCUSD'] += (Math.random() - 0.5) * 10; }
 }
 async function updateForexPrices() {
-  if (process.env.TWELVE_DATA_API_KEY) {
+  if (CONFIG.TWELVE_DATA_API_KEY && CONFIG.TWELVE_DATA_API_KEY !== 'PASTE_YOUR_TWELVE_DATA_KEY_HERE') {
     try {
       const symbols = Object.values(TWELVE_MAP).join(',');
-      const res = await fetch(`https://api.twelvedata.com/price?symbol=${symbols}&apikey=${process.env.TWELVE_DATA_API_KEY}`);
+      const res = await fetch(`https://api.twelvedata.com/price?symbol=${symbols}&apikey=${CONFIG.TWELVE_DATA_API_KEY}`);
       const data = await res.json();
       for (let key in TWELVE_MAP) {
         const td = TWELVE_MAP[key];
@@ -276,7 +286,7 @@ setInterval(async () => {
 function auth(req, res, next) {
   const token = req.headers['authorization'];
   if (!token) return res.status(401).json({ message: 'No token' });
-  try { const decoded = jwt.verify(token.replace('Bearer ', ''), process.env.JWT_SECRET || 'my_secret_123'); req.userId = decoded.id; next(); }
+  try { const decoded = jwt.verify(token.replace('Bearer ', ''), CONFIG.JWT_SECRET); req.userId = decoded.id; next(); }
   catch(e) { return res.status(401).json({ message: 'Invalid token' }); }
 }
 async function adminOnly(req, res, next) {
@@ -291,10 +301,10 @@ app.post('/api/register', async (req, res) => {
     const exists = await User.findOne({ email });
     if (exists) return res.status(400).json({ message: 'Email already exists' });
     const hashed = await bcrypt.hash(password, 10);
-    const isAdmin = email.toLowerCase() === 'raymond77252@gmail.com';
+    const isAdmin = email.toLowerCase() === CONFIG.ADMIN_EMAIL.toLowerCase();
     const user = new User({ name, email, password: hashed, balance: 1000, isAdmin, totalDeposit: 1000 });
     await user.save();
-    const token = jwt.sign({ id: user._id }, process.env.JWT_SECRET || 'my_secret_123');
+    const token = jwt.sign({ id: user._id }, CONFIG.JWT_SECRET);
     res.json({ token, user: { name: user.name, email: user.email, balance: user.balance, isAdmin } });
   } catch(e) { res.status(500).json({ message: e.message }); }
 });
@@ -305,8 +315,8 @@ app.post('/api/login', async (req, res) => {
     if (!user) return res.status(400).json({ message: 'User not found' });
     const isMatch = await bcrypt.compare(password, user.password);
     if (!isMatch) return res.status(400).json({ message: 'Wrong password' });
-    if (email.toLowerCase() === 'raymond77252@gmail.com' && !user.isAdmin) { user.isAdmin = true; await user.save(); }
-    const token = jwt.sign({ id: user._id }, process.env.JWT_SECRET || 'my_secret_123');
+    if (email.toLowerCase() === CONFIG.ADMIN_EMAIL.toLowerCase() && !user.isAdmin) { user.isAdmin = true; await user.save(); }
+    const token = jwt.sign({ id: user._id }, CONFIG.JWT_SECRET);
     res.json({ token, user: { name: user.name, email: user.email, balance: user.balance, isAdmin: user.isAdmin } });
   } catch(e) { res.status(500).json({ message: e.message }); }
 });
@@ -375,7 +385,6 @@ app.post('/api/withdraw', auth, async (req, res) => {
 app.get('/api/prices', (req, res) => { res.json({ prices: livePrices }); });
 
 let candleCache = {};
-// FIXED V12: Always clear fetching flag, even on success
 async function fetchRealCandles(symbol, timeframe) {
   const key = symbol + '_' + timeframe;
   const now = Date.now();
@@ -392,10 +401,10 @@ async function fetchRealCandles(symbol, timeframe) {
         source = 'binance-real';
       }
     }
-    else if (process.env.TWELVE_DATA_API_KEY && TWELVE_MAP[symbol]) {
+    else if (CONFIG.TWELVE_DATA_API_KEY && CONFIG.TWELVE_DATA_API_KEY !== 'PASTE_YOUR_TWELVE_DATA_KEY_HERE' && TWELVE_MAP[symbol]) {
       const tdSymbol = TWELVE_MAP[symbol];
       const interval = TD_INTERVAL[timeframe] || '1min';
-      const res = await fetch(`https://api.twelvedata.com/time_series?symbol=${tdSymbol}&interval=${interval}&outputsize=100&apikey=${process.env.TWELVE_DATA_API_KEY}`);
+      const res = await fetch(`https://api.twelvedata.com/time_series?symbol=${tdSymbol}&interval=${interval}&outputsize=100&apikey=${CONFIG.TWELVE_DATA_API_KEY}`);
       const data = await res.json();
       if (data.values && Array.isArray(data.values)) {
         candles = data.values.reverse().map(v => ({ time: Math.floor(new Date(v.datetime).getTime()/1000), open: parseFloat(v.open), high: parseFloat(v.high), low: parseFloat(v.low), close: parseFloat(v.close) }));
@@ -434,7 +443,6 @@ function getSimulatedCandles(symbol, timeframe) {
     }
     candleCache[key] = { time: Date.now(), candles, source: 'simulated' };
   }
-  // Return a COPY so frontend mutation does not corrupt cache for other pairs
   return candleCache[key].candles.map(c => ({ ...c }));
 }
 app.get('/api/candles/:symbol', async (req, res) => {
@@ -452,7 +460,8 @@ app.get('/api/candles/:symbol', async (req, res) => {
   res.json(sim);
 });
 app.get('/api/candles-source', (req, res) => {
-  res.json({ hasTwelveKey: !!process.env.TWELVE_DATA_API_KEY, message: process.env.TWELVE_DATA_API_KEY ? 'Using REAL TwelveData candles' : 'NO API KEY - using simulated candles. Add TWELVE_DATA_API_KEY to .env for real candles.' });
+  const hasKey = CONFIG.TWELVE_DATA_API_KEY && CONFIG.TWELVE_DATA_API_KEY !== 'PASTE_YOUR_TWELVE_DATA_KEY_HERE';
+  res.json({ hasTwelveKey: !!hasKey, message: hasKey ? 'Using REAL TwelveData candles' : 'NO API KEY - using simulated candles. Add key in CONFIG at top of server.js for real candles.' });
 });
 
 app.post('/api/trade/open', auth, async (req, res) => {
@@ -555,5 +564,8 @@ app.post('/api/admin/bonus', auth, adminOnly, async (req, res) => {
   user.balance += parseFloat(amount); await user.save();
   res.json({ message: `Gave $${amount} bonus to ${user.name}` });
 });
+
+
+
 
 app.listen(process.env.PORT || 3000, () => console.log(`Server is running on port ${process.env.PORT}`));
