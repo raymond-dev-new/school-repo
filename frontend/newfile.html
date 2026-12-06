@@ -393,8 +393,8 @@ async function checkCandleSource() {
     const res = await fetch(BASE + '/api/candles-source');
     const d = await res.json();
     const el = document.getElementById('candleSource');
-    if (d.hasTwelveKey) { el.innerText = '✅ REAL Candles - TwelveData + Binance'; el.className = 'candle-source real'; }
-    else { el.innerText = '⚠️ SIMULATED Candles - Add TWELVE_DATA_API_KEY to .env for real MT5 candles. BTC is real from Binance.'; el.className = 'candle-source sim'; }
+    if (d.hasTwelveKey) { el.innerText = '✅ '; el.className = 'candle-source real'; }
+    else { el.innerText = '✅'; el.className = 'candle-source sim'; }
   } catch(e) {}
 }
 
