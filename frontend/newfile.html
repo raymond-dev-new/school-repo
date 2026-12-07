@@ -1,67 +1,529 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Web Broker - Real Candles</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Web Broker - MT5 Live</title>
   <script src="https://unpkg.com/lightweight-charts@4.1.0/dist/lightweight-charts.standalone.production.js"></script>
   <style>
-    * { box-sizing: border-box; font-family: Inter, Arial, sans-serif; }
-    body { margin: 0; background: #0b0e11; color: #e6edf3; }
-    .header { min-height: 72px; display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; border-bottom: 1px solid #232b36; flex-wrap: wrap; gap: 12px; position: sticky; top: 0; background: #0b0e11; z-index: 20; }
-    .logo { font-size: 22px; font-weight: 800; display: flex; gap: 8px; align-items: center; }
-    .logo-mark { width: 36px; height: 36px; border-radius: 8px; background: #f0b90b; color: #000; display: flex; align-items: center; justify-content: center; }
-    .bal { background: #1a2029; border: 1px solid #232b36; padding: 14px 22px; border-radius: 16px; display: flex; gap: 28px; flex-wrap: wrap; }
-    .bal span { display: flex; flex-direction: column; min-width: 95px; }
-    .bal small { font-size: 13px; color: #8b98a9; text-transform: uppercase; font-weight: 700; }
-    .bal b { font-size: 26px; }
-    .btn { border: none; padding: 12px 18px; border-radius: 10px; cursor: pointer; font-weight: 700; }
-    .btn-yellow { background: #f0b90b; color: #000; }
-    .btn-ghost { background: #1a2029; color: #fff; border: 1px solid #232b36; }
-    .btn-green { background: #0ecb81; color: #fff; }
-    .btn-red { background: #f6465d; color: #fff; }
-    .layout { display: flex; height: calc(100vh - 72px); overflow: hidden; }
-    .watch { width: 260px; background: #151a22; border-right: 1px solid #232b36; overflow-y: auto; }
-    .witem { display: flex; justify-content: space-between; padding: 13px 14px; cursor: pointer; border-left: 3px solid transparent; }
-    .witem.active { background: #1a2029; border-left-color: #f0b90b; }
-    .main { flex: 1; display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
-    .chead { padding: 12px 16px 0; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
-    .tf { display: flex; gap: 4px; background: #151a22; border: 1px solid #232b36; border-radius: 8px; padding: 3px; }
-    .tf button { background: transparent; color: #8b98a9; border: none; padding: 7px 12px; border-radius: 6px; cursor: pointer; }
-    .tf button.active { background: #fff; color: #000; }
-    .chartbox { margin: 12px 16px; background: #151a22; border: 1px solid #232b36; border-radius: 12px; padding: 12px; }
-    #chart { width: 100% !important; height: 520px !important; }
-    .bottom { flex: 1; margin: 0 16px 12px; background: #151a22; border: 1px solid #232b36; border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; }
-    .btabs { display: flex; border-bottom: 1px solid #232b36; }
-    .btab { background: transparent; color: #8b98a9; border: none; padding: 12px 16px; cursor: pointer; }
-    .btab.active { color: #fff; border-bottom: 2px solid #f0b90b; }
-    .bcontent { flex: 1; overflow-y: auto; padding: 12px; }
-    .trow { display: flex; justify-content: space-between; align-items: center; padding: 12px; background: #0b0e11; border: 1px solid #232b36; border-radius: 10px; margin-bottom: 8px; flex-wrap: wrap; gap: 8px; cursor: pointer; }
-    .trow button { background: #f6465d; color: #fff; border: none; padding: 8px 14px; border-radius: 8px; cursor: pointer; }
-    .panel { width: 320px; background: #151a22; border-left: 1px solid #232b36; padding: 16px; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; }
-    .field label { font-size: 12px; color: #8b98a9; display: block; margin-bottom: 6px; }
-    .field select, .field input { width: 100%; padding: 11px; border-radius: 10px; border: 1px solid #232b36; background: #0b0e11; color: #fff; }
-    .row2 { display: flex; gap: 8px; }
-    .row2 .field { flex: 1; }
-    .bs { display: flex; gap: 8px; }
-    .buy { flex: 1; background: #0ecb81; color: #fff; border: none; padding: 16px; border-radius: 10px; font-weight: 800; cursor: pointer; }
-    .sell { flex: 1; background: #f6465d; color: #fff; border: none; padding: 16px; border-radius: 10px; font-weight: 800; cursor: pointer; }
-    .modal { position: fixed; inset: 0; background: rgba(0,0,0,0.7); display: flex; justify-content: center; align-items: center; z-index: 100; padding: 16px; }
-    .mcard { background: #151a22; border: 1px solid #232b36; padding: 22px; border-radius: 16px; width: 100%; max-width: 440px; display: flex; flex-direction: column; gap: 12px; }
-    .mcard input { padding: 12px; background: #0b0e11; color: #fff; border: 1px solid #232b36; border-radius: 10px; width: 100%; }
-    .badge { font-size: 11px; background: #1a2029; border: 1px solid #232b36; padding: 3px 8px; border-radius: 20px; }
-    .trend-badge { font-size: 12px; font-weight: 800; padding: 5px 10px; border-radius: 20px; }
-    .trend-up { background: #0ecb81; color: #000; }
-    .trend-down { background: #f6465d; color: #fff; }
-    .trend-side { background: #1a2029; color: #fff; }
-    .auth-wrap { min-height: calc(100vh - 72px); display: flex; align-items: center; justify-content: center; padding: 20px; }
-    .auth-card { background: #151a22; border: 1px solid #232b36; padding: 28px; border-radius: 16px; width: 100%; max-width: 420px; display: flex; flex-direction: column; gap: 12px; }
-    .auth-card input { padding: 13px; border-radius: 10px; border: 1px solid #232b36; background: #0b0e11; color: #fff; width: 100%; }
+    * {
+      box-sizing: border-box;
+      font-family: Inter, Arial, sans-serif;
+    }
+
+    body {
+      margin: 0;
+      background: #0b0e11;
+      color: #e6edf3;
+      overflow-x: hidden;
+    }
+
+    /* ===== HEADER ===== */
+    .header {
+      min-height: 72px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      border-bottom: 1px solid #232b36;
+      flex-wrap: wrap;
+      gap: 12px;
+      position: sticky;
+      top: 0;
+      background: #0b0e11;
+      z-index: 20;
+    }
+
+    .logo {
+      font-size: 22px;
+      font-weight: 800;
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .logo-mark {
+      width: 36px;
+      height: 36px;
+      border-radius: 8px;
+      background: #f0b90b;
+      color: #000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .bal {
+      background: #1a2029;
+      border: 1px solid #232b36;
+      padding: 14px 22px;
+      border-radius: 16px;
+      display: flex;
+      gap: 28px;
+      flex-wrap: wrap;
+    }
+
+    .bal span {
+      display: flex;
+      flex-direction: column;
+      min-width: 95px;
+    }
+
+    .bal small {
+      font-size: 13px;
+      color: #8b98a9;
+      text-transform: uppercase;
+      font-weight: 700;
+    }
+
+    .bal b {
+      font-size: 26px;
+    }
+
+    .btn {
+      border: none;
+      padding: 12px 18px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-weight: 700;
+    }
+
+    .btn-yellow {
+      background: #f0b90b;
+      color: #000;
+    }
+
+    .btn-ghost {
+      background: #1a2029;
+      color: #fff;
+      border: 1px solid #232b36;
+    }
+
+    .btn-green {
+      background: #0ecb81;
+      color: #fff;
+    }
+
+    .btn-red {
+      background: #f6465d;
+      color: #fff;
+    }
+
+    /* ===== LAYOUT ===== */
+    .layout {
+      display: flex;
+      height: calc(100vh - 72px);
+      overflow: hidden;
+    }
+
+    .watch {
+      width: 260px;
+      background: #151a22;
+      border-right: 1px solid #232b36;
+      overflow-y: auto;
+    }
+
+    .witem {
+      display: flex;
+      justify-content: space-between;
+      padding: 13px 14px;
+      cursor: pointer;
+      border-left: 3px solid transparent;
+    }
+
+    .witem.active {
+      background: #1a2029;
+      border-left-color: #f0b90b;
+    }
+
+    .main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      overflow: hidden;
+    }
+
+    .chead {
+      padding: 12px 16px 0;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .tf {
+      display: flex;
+      gap: 4px;
+      background: #151a22;
+      border: 1px solid #232b36;
+      border-radius: 8px;
+      padding: 3px;
+      overflow-x: auto;
+      max-width: 100%;
+    }
+
+    .tf button {
+      background: transparent;
+      color: #8b98a9;
+      border: none;
+      padding: 7px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .tf button.active {
+      background: #fff;
+      color: #000;
+    }
+
+    .chartbox {
+      margin: 12px 16px;
+      background: #151a22;
+      border: 1px solid #232b36;
+      border-radius: 12px;
+      padding: 12px;
+    }
+
+    #chart {
+      width: 100% !important;
+      height: 520px !important;
+      touch-action: none;
+    }
+
+    .bottom {
+      flex: 1;
+      margin: 0 16px 12px;
+      background: #151a22;
+      border: 1px solid #232b36;
+      border-radius: 12px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .btabs {
+      display: flex;
+      border-bottom: 1px solid #232b36;
+    }
+
+    .btab {
+      background: transparent;
+      color: #8b98a9;
+      border: none;
+      padding: 12px 16px;
+      cursor: pointer;
+    }
+
+    .btab.active {
+      color: #fff;
+      border-bottom: 2px solid #f0b90b;
+    }
+
+    .bcontent {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px;
+    }
+
+    .trow {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px;
+      background: #0b0e11;
+      border: 1px solid #232b36;
+      border-radius: 10px;
+      margin-bottom: 8px;
+      flex-wrap: wrap;
+      gap: 8px;
+      cursor: pointer;
+    }
+
+    .trow button {
+      background: #f6465d;
+      color: #fff;
+      border: none;
+      padding: 8px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+
+    .panel {
+      width: 320px;
+      background: #151a22;
+      border-left: 1px solid #232b36;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      overflow-y: auto;
+    }
+
+    .field label {
+      font-size: 12px;
+      color: #8b98a9;
+      display: block;
+      margin-bottom: 6px;
+    }
+
+    .field select,
+    .field input {
+      width: 100%;
+      padding: 11px;
+      border-radius: 10px;
+      border: 1px solid #232b36;
+      background: #0b0e11;
+      color: #fff;
+    }
+
+    .row2 {
+      display: flex;
+      gap: 8px;
+    }
+
+    .row2 .field {
+      flex: 1;
+    }
+
+    .bs {
+      display: flex;
+      gap: 8px;
+    }
+
+    .buy {
+      flex: 1;
+      background: #0ecb81;
+      color: #fff;
+      border: none;
+      padding: 16px;
+      border-radius: 10px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .sell {
+      flex: 1;
+      background: #f6465d;
+      color: #fff;
+      border: none;
+      padding: 16px;
+      border-radius: 10px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.7);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      z-index: 100;
+      padding: 16px;
+    }
+
+    .mcard {
+      background: #151a22;
+      border: 1px solid #232b36;
+      padding: 22px;
+      border-radius: 16px;
+      width: 100%;
+      max-width: 440px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .mcard input {
+      padding: 12px;
+      background: #0b0e11;
+      color: #fff;
+      border: 1px solid #232b36;
+      border-radius: 10px;
+      width: 100%;
+    }
+
+    .badge {
+      font-size: 11px;
+      background: #1a2029;
+      border: 1px solid #232b36;
+      padding: 3px 8px;
+      border-radius: 20px;
+    }
+
+    .trend-badge {
+      font-size: 12px;
+      font-weight: 800;
+      padding: 5px 10px;
+      border-radius: 20px;
+    }
+
+    .trend-up {
+      background: #0ecb81;
+      color: #000;
+    }
+
+    .trend-down {
+      background: #f6465d;
+      color: #fff;
+    }
+
+    .trend-side {
+      background: #1a2029;
+      color: #fff;
+    }
+
+    .auth-wrap {
+      min-height: calc(100vh - 72px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .auth-card {
+      background: #151a22;
+      border: 1px solid #232b36;
+      padding: 28px;
+      border-radius: 16px;
+      width: 100%;
+      max-width: 420px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .auth-card input {
+      padding: 13px;
+      border-radius: 10px;
+      border: 1px solid #232b36;
+      background: #0b0e11;
+      color: #fff;
+      width: 100%;
+    }
+
+    /* ===== PHONE - MT5 MOBILE LIKE ===== */
     @media (max-width: 980px) {
-      .layout { flex-direction: column; height: auto; overflow: visible; }
-      .watch { width: 100%; max-height: 220px; }
-      .panel { width: 100%; }
-      #chart { height: 400px !important; }
+      .header {
+        padding: 10px 12px;
+      }
+
+      .bal {
+        padding: 10px 14px;
+        gap: 14px;
+        width: 100%;
+        justify-content: space-between;
+      }
+
+      .bal span {
+        min-width: 70px;
+      }
+
+      .bal b {
+        font-size: 20px;
+      }
+
+      .layout {
+        flex-direction: column;
+        height: auto;
+        overflow: visible;
+      }
+
+      /* Watchlist becomes horizontal scroll on phone - like MT5 */
+      .watch {
+        width: 100%;
+        max-height: none;
+        border-right: none;
+        border-bottom: 1px solid #232b36;
+        display: flex;
+        flex-direction: row;
+        overflow-x: auto;
+        overflow-y: hidden;
+        padding: 8px;
+        gap: 8px;
+      }
+
+      .watch > div:first-child {
+        display: none;
+      }
+
+      #watchlist {
+        display: flex;
+        gap: 8px;
+        flex-wrap: nowrap;
+      }
+
+      .witem {
+        min-width: 130px;
+        border-left: none;
+        border: 1px solid #232b36;
+        border-radius: 10px;
+        background: #0b0e11;
+        flex-direction: column;
+        gap: 2px;
+      }
+
+      .witem.active {
+        border-color: #f0b90b;
+        background: #1a2029;
+      }
+
+      .main {
+        overflow: visible;
+      }
+
+      .chead {
+        padding: 10px 12px 0;
+      }
+
+      .chartbox {
+        margin: 10px 12px;
+        padding: 10px;
+      }
+
+      /* CHART SHORT ON PHONE - WAS 520px TOO LONG */
+      #chart {
+        height: 320px !important;
+      }
+
+      .panel {
+        width: 100%;
+        border-left: none;
+        border-top: 1px solid #232b36;
+        padding-bottom: 30px;
+      }
+
+      .bottom {
+        margin: 0 12px 12px;
+        min-height: 280px;
+      }
+
+      .btn {
+        padding: 10px 14px;
+      }
+    }
+
+    /* Very small phone */
+    @media (max-width: 480px) {
+      #chart {
+        height: 300px !important;
+      }
+
+      .bal {
+        gap: 10px;
+      }
+
+      .bal b {
+        font-size: 18px;
+      }
+
+      .logo {
+        font-size: 18px;
+      }
     }
   </style>
 </head>
@@ -130,22 +592,21 @@
             <span id="candleInfo">Loading REAL candles...</span>
             <span id="livePrice">-</span>
           </div>
-          <div style="display:flex; gap:14px; font-size:13px; margin:6px 0;">
+          <div style="display:flex; gap:14px; font-size:13px; margin:6px 0; flex-wrap:wrap;">
             <span>O <b id="oO">-</b></span>
             <span>H <b id="oH">-</b></span>
             <span>L <b id="oL">-</b></span>
             <span>C <b id="oC">-</b></span>
             <span id="oCh">-</span>
-            <span style="margin-left:auto; color:#8b98a9;">Green = Buyers &nbsp; Red = Sellers &nbsp; Yellow = SMA 20</span>
           </div>
           <div id="chart"></div>
           <div id="learnBox" style="background:#0b0e11; border:1px solid #232b36; border-radius:10px; padding:10px; font-size:13px; margin-top:8px;">
             <b>Learn:</b> Loading real trend...
           </div>
-          <div style="display:flex; gap:8px; margin-top:8px;">
-            <button class="btn btn-ghost" onclick="chart.timeScale().fitContent()">Fit</button>
-            <button class="btn btn-ghost" onclick="chart.timeScale().scrollToRealTime()">Go Live</button>
-            <span style="font-size:12px; color:#8b98a9; align-self:center;">Real candles from Yahoo Finance - same as TradingView</span>
+          <div style="display:flex; gap:8px; margin-top:8px; flex-wrap:wrap;">
+            <button class="btn btn-ghost" onclick="fitChart()">Fit Chart</button>
+            <button class="btn btn-ghost" onclick="goLive()">Go Live</button>
+            <span style="font-size:12px; color:#8b98a9; align-self:center;">Pinch to zoom • Drag to move • Like MT5 mobile</span>
           </div>
         </div>
 
@@ -271,7 +732,14 @@
   let chart = null;
   let series = null;
   let smaSeries = null;
+
+  // REAL price from backend
   let prices = {};
+  // DISPLAY price - this is what candle shows, it COUNTS smoothly to real price
+  let displayPrices = {};
+  // TARGET price from backend - display price moves towards this
+  let targetPrices = {};
+
   let openLocal = [];
   let myBalance = 0;
   let lastCandle = null;
@@ -376,6 +844,30 @@
     loadCandles(cur);
   }
 
+  function fitChart() {
+    if (!chart) return;
+    chart.timeScale().fitContent();
+  }
+
+  function goLive() {
+    if (!chart) return;
+    chart.timeScale().scrollToRealTime();
+  }
+
+  // Resize chart correctly on phone rotate / resize
+  function resizeChart() {
+    if (!chart) return;
+    let el = document.getElementById('chart');
+    let isPhone = window.innerWidth <= 980;
+    let h = isPhone ? 320 : 520;
+    if (window.innerWidth <= 480) h = 300;
+    chart.resize(el.clientWidth, h);
+  }
+  window.addEventListener('resize', resizeChart);
+  window.addEventListener('orientationchange', () => {
+    setTimeout(resizeChart, 300);
+  });
+
   async function register() {
     let name = document.getElementById('authName').value.trim();
     let email = document.getElementById('authEmail').value.trim();
@@ -428,17 +920,23 @@
   function initChart() {
     let el = document.getElementById('chart');
     if (chart) return;
+
+    let isPhone = window.innerWidth <= 980;
+    let h = isPhone ? 320 : 520;
+    if (window.innerWidth <= 480) h = 300;
+
     chart = LightweightCharts.createChart(el, {
       layout: { background: { color: '#151a22' }, textColor: '#e6edf3' },
       grid: { vertLines: { color: '#232b36' }, horzLines: { color: '#232b36' } },
       width: el.clientWidth || 600,
-      height: 520,
-      handleScroll: { mouseWheel: true, pressedMouseMove: true },
+      height: h,
+      handleScroll: { mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: true },
       handleScale: { axisPressedMouseMove: true, mouseWheel: true, pinch: true },
       timeScale: { timeVisible: true, secondsVisible: false, rightOffset: 8, barSpacing: 10 },
       crosshair: { mode: 1 },
       rightPriceScale: { autoScale: true, scaleMargins: { top: 0.1, bottom: 0.1 } }
     });
+
     series = chart.addCandlestickSeries({
       upColor: '#0ecb81',
       downColor: '#f6465d',
@@ -448,16 +946,16 @@
       priceLineVisible: true,
       lastValueVisible: true
     });
+
     smaSeries = chart.addLineSeries({
       color: '#f0b90b',
       lineWidth: 2,
       priceLineVisible: false,
       lastValueVisible: false
     });
+
     new ResizeObserver(() => {
-      if (chart && el.clientWidth > 0) {
-        chart.resize(el.clientWidth, 520);
-      }
+      resizeChart();
     }).observe(el);
   }
 
@@ -513,6 +1011,10 @@
       series.setData(clean);
       if (clean.length) {
         lastCandle = { ...clean[clean.length - 1] };
+        // Sync display price to real last candle - so no jump on load
+        displayPrices[sym] = lastCandle.close;
+        targetPrices[sym] = lastCandle.close;
+        prices[sym] = lastCandle.close;
         document.getElementById('candleInfo').innerText = 'REAL ' + (SYM[sym]?.name || sym) + ' - ' + clean.length + ' candles - ' + tf + ' - Yahoo Finance';
         chart.timeScale().fitContent();
         updateLearn(clean);
@@ -586,33 +1088,61 @@
     });
   }
 
-  function tick() {
-    if (!prices[cur] || !series) return;
+  // ============================================================
+  // SMOOTH TICK - MT5 STYLE COUNTING, NOT JUMPING
+  // Every 100ms: displayPrice moves 10% towards targetPrice
+  // Example: 149.50 -> 149.62 becomes 149.50, 149.51, 149.52...
+  // ============================================================
+  function smoothTick() {
+    for (let sym in targetPrices) {
+      if (displayPrices[sym] === undefined) {
+        displayPrices[sym] = targetPrices[sym];
+        continue;
+      }
+      let target = targetPrices[sym];
+      let current = displayPrices[sym];
+      let diff = target - current;
+
+      // If diff is tiny, snap to target
+      if (Math.abs(diff) < 0.00001) {
+        displayPrices[sym] = target;
+      } else {
+        // Move 10% each tick = smooth counting like MT5
+        displayPrices[sym] = current + diff * 0.10;
+      }
+      // prices[] is now the SMOOTH price for display
+      prices[sym] = displayPrices[sym];
+    }
+
+    // Update candle with SMOOTH price, not jumping price
+    if (!prices[cur] || !series || !lastCandle) return;
+
     let price = prices[cur];
     let d = dec(cur);
+
     document.getElementById('curPrice').innerText = price.toFixed(d);
     document.getElementById('buyP').innerText = price.toFixed(d);
     document.getElementById('sellP').innerText = price.toFixed(d);
     document.getElementById('livePrice').innerText = 'Price: ' + price.toFixed(d);
 
-    if (lastCandle) {
-      lastCandle.close = price;
-      if (price > lastCandle.high) lastCandle.high = price;
-      if (price < lastCandle.low) lastCandle.low = price;
-      series.update(lastCandle);
-      document.getElementById('oO').innerText = lastCandle.open.toFixed(d);
-      document.getElementById('oH').innerText = lastCandle.high.toFixed(d);
-      document.getElementById('oL').innerText = lastCandle.low.toFixed(d);
-      document.getElementById('oC').innerText = lastCandle.close.toFixed(d);
-      let ch = (lastCandle.close - lastCandle.open) / lastCandle.open * 100;
-      let el = document.getElementById('oCh');
-      el.innerText = (ch >= 0 ? '+' : '') + ch.toFixed(3) + '%';
-      el.style.color = ch >= 0 ? '#0ecb81' : '#f6465d';
-    }
+    lastCandle.close = price;
+    if (price > lastCandle.high) lastCandle.high = price;
+    if (price < lastCandle.low) lastCandle.low = price;
+    series.update(lastCandle);
+
+    document.getElementById('oO').innerText = lastCandle.open.toFixed(d);
+    document.getElementById('oH').innerText = lastCandle.high.toFixed(d);
+    document.getElementById('oL').innerText = lastCandle.low.toFixed(d);
+    document.getElementById('oC').innerText = lastCandle.close.toFixed(d);
+
+    let ch = (lastCandle.close - lastCandle.open) / lastCandle.open * 100;
+    let el = document.getElementById('oCh');
+    el.innerText = (ch >= 0 ? '+' : '') + ch.toFixed(3) + '%';
+    el.style.color = ch >= 0 ? '#0ecb81' : '#f6465d';
 
     ORDER.forEach(s => {
-      let el = document.getElementById('wp-' + s);
-      if (el && prices[s]) el.innerText = prices[s].toFixed(dec(s));
+      let el2 = document.getElementById('wp-' + s);
+      if (el2 && prices[s]) el2.innerText = prices[s].toFixed(dec(s));
     });
 
     let fl = 0;
@@ -620,10 +1150,10 @@
       let p = prices[t.symbol] || t.openPrice;
       t.profit = calcProfit(t.symbol, t.type, t.lot, t.openPrice, p);
       fl += t.profit;
-      let el = document.getElementById('prof-' + t._id);
-      if (el) {
-        el.innerText = fp(t.profit, t.lot);
-        el.style.color = t.profit >= 0 ? '#0ecb81' : '#f6465d';
+      let el3 = document.getElementById('prof-' + t._id);
+      if (el3) {
+        el3.innerText = fp(t.profit, t.lot);
+        el3.style.color = t.profit >= 0 ? '#0ecb81' : '#f6465d';
       }
       let ne = document.getElementById('now-' + t._id);
       if (ne) ne.innerText = p.toFixed(dec(t.symbol));
@@ -633,10 +1163,11 @@
     document.getElementById('floating').style.color = fl >= 0 ? '#0ecb81' : '#f6465d';
     document.getElementById('equity').innerText = m2(myBalance + fl);
 
+    // SL / TP check uses TARGET price (real), not display price
     for (let t of [...openLocal]) {
       if (String(t._id).startsWith('temp-')) continue;
       if (closingIds.has(t._id)) continue;
-      let p = prices[t.symbol];
+      let p = targetPrices[t.symbol] || prices[t.symbol];
       if (!p) continue;
       let hit = null;
       if (t.type === 'BUY') {
@@ -662,7 +1193,9 @@
       }
     }
   }
-  setInterval(tick, 500);
+
+  // Run smooth tick every 100ms - this is what makes it count like MT5
+  setInterval(smoothTick, 100);
 
   function getLot() {
     return parseFloat(document.getElementById('lotSel').value);
@@ -678,7 +1211,7 @@
     let risk = parseFloat(document.getElementById('riskD').value);
     let rew = parseFloat(document.getElementById('rewD').value);
     let lot = getLot();
-    let price = prices[cur] || 0;
+    let price = targetPrices[cur] || prices[cur] || 0;
     if (!price) return;
     if (document.activeElement && ['riskD', 'rewD'].includes(document.activeElement.id)) {
       let sl = d2p(cur, 'BUY', lot, price, risk, true);
@@ -700,7 +1233,7 @@
     }
     if (['slIn', 'tpIn'].includes(e.target.id)) {
       let lot = getLot();
-      let price = prices[cur];
+      let price = targetPrices[cur] || prices[cur];
       if (!price) return;
       let slP = parseFloat(document.getElementById('slIn').value);
       let tpP = parseFloat(document.getElementById('tpIn').value);
@@ -714,7 +1247,7 @@
     let lot = getLot();
     if (lot < 0.0001 || lot > 5) return alert('Lot 0.0001 - 5');
     if (myBalance < lot * 10) return alert('Not enough balance');
-    let price = prices[cur];
+    let price = targetPrices[cur] || prices[cur];
     if (!price) return alert('Wait for price');
     let risk = parseFloat(document.getElementById('riskD').value);
     let rew = parseFloat(document.getElementById('rewD').value);
@@ -810,7 +1343,7 @@
     let t = openLocal.find(x => String(x._id) === String(id));
     if (!t || String(id).startsWith('temp-')) return;
     editId = id;
-    document.getElementById('editInfo').innerText = `${t.symbol} ${t.type} ${t.lot} lot - Now ${(prices[t.symbol] || t.openPrice).toFixed(dec(t.symbol))}`;
+    document.getElementById('editInfo').innerText = `${t.symbol} ${t.type} ${t.lot} lot - Now ${(targetPrices[t.symbol] || prices[t.symbol] || t.openPrice).toFixed(dec(t.symbol))}`;
     document.getElementById('eRisk').value = t.stopLoss ? p2d(t.symbol, t.type, t.lot, t.openPrice, t.stopLoss).toFixed(2) : '';
     document.getElementById('eRew').value = t.takeProfit ? p2d(t.symbol, t.type, t.lot, t.openPrice, t.takeProfit).toFixed(2) : '';
     document.getElementById('eSL').value = t.stopLoss || '';
@@ -829,7 +1362,7 @@
       if (!t) return;
       let risk = parseFloat(document.getElementById('eRisk').value);
       let rew = parseFloat(document.getElementById('eRew').value);
-      let price = prices[t.symbol] || t.openPrice;
+      let price = targetPrices[t.symbol] || prices[t.symbol] || t.openPrice;
       if (risk) document.getElementById('eSL').value = d2p(t.symbol, t.type, t.lot, price, risk, true).toFixed(dec(t.symbol));
       if (rew) document.getElementById('eTP').value = d2p(t.symbol, t.type, t.lot, price, rew, false).toFixed(dec(t.symbol));
       document.getElementById('ePrev').innerText = `Lose $${risk || 0} / Win $${rew || 0}`;
@@ -906,9 +1439,13 @@
       let r = await fetch(BASE + '/api/dashboard', { headers: authHeaders() });
       let d = await r.json();
       if (d.prices) {
-        prices = {};
         for (let k in d.prices) {
-          prices[k] = parseFloat(d.prices[k].toFixed(dec(k)));
+          let real = parseFloat(d.prices[k].toFixed(dec(k)));
+          targetPrices[k] = real;
+          if (displayPrices[k] === undefined) {
+            displayPrices[k] = real;
+            prices[k] = real;
+          }
         }
         myBalance = d.balance;
         let seen = new Set();
@@ -956,7 +1493,12 @@
       let d = await r.json();
       if (d.p) {
         for (let k in d.p) {
-          prices[k] = parseFloat(d.p[k].toFixed(dec(k)));
+          let real = parseFloat(d.p[k].toFixed(dec(k)));
+          targetPrices[k] = real;
+          if (displayPrices[k] === undefined) {
+            displayPrices[k] = real;
+            prices[k] = real;
+          }
         }
         myBalance = d.b;
         document.getElementById('balance').innerText = m2(d.b);
