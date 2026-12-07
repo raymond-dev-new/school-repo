@@ -2,816 +2,1460 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Web Broker - Trade Forex & Crypto</title>
-<script src="https://unpkg.com/lightweight-charts@4.1.0/dist/lightweight-charts.standalone.production.js"></script>
-<style>
-    * { box-sizing: border-box; font-family: Inter, 'Segoe UI', Arial, sans-serif; }
-  :root { --bg:#0d1117; --panel:#151a22; --panel2:#1a2029; --border:#232b36; --text:#e6edf3; --muted:#8b98a9; --green:#0ecb81; --red:#f6465d; --yellow:#f0b90b; --blue:#2e7dff; }
-  body { margin:0; background:var(--bg); color:var(--text); min-height:100vh; padding-bottom:0; }
-  .header { min-height:56px; display:flex; align-items:center; justify-content:space-between; padding:8px 16px; background:#0d1117; border-bottom:1px solid var(--border); position:sticky; top:0; z-index:20; gap:12px; flex-wrap:wrap; }
-  .logo { font-size:20px; font-weight:800; letter-spacing:-0.5px; display:flex; align-items:center; gap:8px; }
-  .logo-mark { width:32px; height:32px; border-radius:8px; background:var(--yellow); color:#000; display:flex; align-items:center; justify-content:center; font-weight:900; }
-  .nav { display:flex; gap:4px; }
-  .nav-btn { background:transparent; color:var(--muted); border:none; padding:8px 14px; border-radius:8px; cursor:pointer; font-weight:600; font-size:14px; }
-  .nav-btn.active { background:var(--panel2); color:white; }
-  .header-right { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
-  .bal-pill { background:var(--panel2); border:1px solid var(--border); padding:6px 12px; border-radius:20px; display:flex; gap:10px; font-size:13px; flex-wrap:wrap; }
-  .bal-pill b { font-size:13px; }
-  .btn { border:none; padding:9px 14px; border-radius:8px; cursor:pointer; font-weight:700; font-size:13px; }
-  .btn-yellow { background:var(--yellow); color:#000; }
-  .btn-ghost { background:var(--panel2); color:white; border:1px solid var(--border); }
-  .btn-green { background:var(--green); color:white; }
-  .btn-red { background:var(--red); color:white; }
-  .btn-blue { background:var(--blue); color:white; }
-  .mobile-nav { display:none; position:fixed; bottom:0; left:0; right:0; height:60px; background:#0d1117; border-top:1px solid var(--border); z-index:50; justify-content:space-around; align-items:center; padding:0 8px; }
-  .mobile-nav button { background:transparent; color:var(--muted); border:none; padding:8px 6px; cursor:pointer; font-weight:700; font-size:12px; display:flex; flex-direction:column; align-items:center; gap:2px; flex:1; border-radius:8px; }
-  .mobile-nav button.active { color:white; background:var(--panel2); }
-  .mobile-nav button span { font-size:18px; line-height:1; }
-  .auth-wrap { min-height:calc(100vh - 56px); display:flex; align-items:center; justify-content:center; padding:24px 16px; }
-  .auth-card { background:var(--panel); border:1px solid var(--border); padding:28px; border-radius:16px; width:100%; max-width:400px; display:flex; flex-direction:column; gap:12px; }
-  .auth-card input { padding:13px; border-radius:10px; border:1px solid var(--border); background:#0d1117; color:white; outline:none; width:100%; }
-  .auth-card input:focus { border-color:var(--yellow); }
-  .app-layout { display:flex; height:calc(100vh - 56px); overflow:hidden; }
-  .watchlist { width:240px; flex-shrink:0; background:var(--panel); border-right:1px solid var(--border); display:flex; flex-direction:column; overflow:hidden; }
-  .watchlist-head { padding:12px 14px; border-bottom:1px solid var(--border); font-weight:700; font-size:13px; display:flex; justify-content:space-between; align-items:center; }
-  .watchlist-head span { color:var(--muted); font-weight:500; font-size:12px; }
-  .watch-item { display:flex; justify-content:space-between; align-items:center; padding:11px 14px; cursor:pointer; border-left:3px solid transparent; user-select:none; }
-  .watch-item:hover { background:var(--panel2); }
-  .watch-item.active { background:var(--panel2); border-left-color:var(--yellow); }
-  .watch-item b { font-size:13px; }
-  .watch-item small { color:var(--muted); font-size:11px; display:block; }
-  .watch-price { text-align:right; font-size:13px; font-weight:700; }
-  .main { flex:1; display:flex; flex-direction:column; min-width:0; overflow:hidden; }
-  .chart-head { padding:12px 16px 0; display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:10px; }
-  .chart-title { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
-  .chart-title h2 { margin:0; font-size:20px; }
-  .live-dot { width:8px; height:8px; border-radius:50%; background:var(--green); display:inline-block; }
-  .tf-row { display:flex; gap:4px; background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:3px; }
-  .tf-btn { background:transparent; color:var(--muted); border:none; padding:6px 11px; border-radius:6px; cursor:pointer; font-weight:600; font-size:12px; }
-  .tf-btn.active { background:white; color:black; }
-  .chart-box { margin:12px 16px; background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:12px; overflow:hidden; flex-shrink:0; position:relative; }
-  .chart-meta { display:flex; justify-content:space-between; font-size:12px; color:var(--muted); margin-bottom:6px; flex-wrap:wrap; gap:6px; }
-  #chart { width:100% !important; height:360px !important; min-height:360px; overflow:hidden !important; position:relative; display:block; }
-  #chart > div { max-width:100% !important; max-height:100% !important; overflow:hidden !important; }
-  #chart canvas { max-width:100% !important; }
-  .bottom { flex:1; margin:0 16px 12px; background:var(--panel); border:1px solid var(--border); border-radius:12px; overflow:hidden; display:flex; flex-direction:column; min-height:0; }
-  .bottom-tabs { display:flex; gap:0; border-bottom:1px solid var(--border); overflow-x:auto; }
-  .bottom-tab { background:transparent; color:var(--muted); border:none; padding:12px 16px; cursor:pointer; font-weight:600; font-size:13px; white-space:nowrap; border-bottom:2px solid transparent; }
-  .bottom-tab.active { color:white; border-bottom-color:var(--yellow); }
-  .bottom-content { flex:1; overflow-y:auto; padding:12px 16px; }
-  .trade-row { display:flex; justify-content:space-between; align-items:center; padding:11px 12px; background:#0d1117; border:1px solid var(--border); border-radius:10px; margin-bottom:8px; flex-wrap:wrap; gap:8px; cursor:pointer; }
-  .trade-row:hover { border-color:var(--yellow); }
-  .trade-row.pending { opacity:0.6; border-style:dashed; }
-  .trade-row button { background:var(--red); color:white; border:none; padding:7px 12px; border-radius:8px; cursor:pointer; font-weight:700; }
-  .daily-row { display:flex; justify-content:space-between; align-items:center; padding:11px 12px; background:#0d1117; border:1px solid var(--border); border-radius:10px; margin-bottom:8px; flex-wrap:wrap; gap:8px; }
-  .order-panel { width:280px; flex-shrink:0; background:var(--panel); border-left:1px solid var(--border); padding:16px; display:flex; flex-direction:column; gap:12px; overflow-y:auto; }
-  .order-panel h3 { margin:0; font-size:16px; }
-  .field label { font-size:12px; color:var(--muted); display:block; margin-bottom:6px; }
-  .field select, .field input { width:100%; padding:11px; border-radius:10px; border:1px solid var(--border); background:#0d1117; color:white; outline:none; }
-  .order-panel .row2 { display:flex; gap:8px; }
-  .order-panel .row2 .field { flex:1; }
-  .buy-sell { display:flex; gap:8px; }
-  .btn-buy { flex:1; background:var(--green); color:white; border:none; padding:14px; border-radius:10px; font-weight:800; cursor:pointer; }
-  .btn-sell { flex:1; background:var(--red); color:white; border:none; padding:14px; border-radius:10px; font-weight:800; cursor:pointer; }
-  .btn-buy:disabled, .btn-sell:disabled { opacity:0.5; }
-  .stat-grid { display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; }
-  .stat-card { background:#0d1117; border:1px solid var(--border); border-radius:12px; padding:14px; text-align:center; }
-  .stat-card label { font-size:11px; color:var(--muted); }
-  .stat-card b { display:block; font-size:18px; margin-top:4px; }
-  .leader-row { display:flex; gap:12px; align-items:center; padding:11px; background:#0d1117; border:1px solid var(--border); border-radius:10px; margin-bottom:8px; }
-  .modal { position:fixed; inset:0; background:rgba(0,0,0,0.7); display:flex; justify-content:center; align-items:center; z-index:100; padding:16px; }
-  .modal-card { background:var(--panel); border:1px solid var(--border); padding:22px; border-radius:16px; width:100%; max-width:400px; display:flex; flex-direction:column; gap:12px; }
-  .modal-card input { padding:12px; background:#0d1117; color:white; border:1px solid var(--border); border-radius:10px; width:100%; }
-  .modal-card input:disabled { opacity:0.5; }
-  .quick { display:flex; gap:8px; flex-wrap:wrap; }
-  .quick button { background:var(--panel2); color:white; border:1px solid var(--border); padding:10px 14px; border-radius:10px; cursor:pointer; font-weight:700; }
-  .badge { font-size:11px; background:var(--panel2); border:1px solid var(--border); padding:3px 8px; border-radius:20px; }
-  .page { padding:20px; max-width:900px; margin:0 auto; width:100%; padding-bottom:80px; }
-  @media (max-width: 980px) {
-    body { padding-bottom:60px; }
-    .app-layout { flex-direction:column; height:auto; overflow:visible; }
-    .watchlist { width:100%; max-height:220px; border-right:none; border-bottom:1px solid var(--border); }
-    .order-panel { width:100%; border-left:none; border-top:1px solid var(--border); padding-bottom:80px; }
-    .bottom { min-height:320px; }
-    .nav { display:flex; overflow-x:auto; width:100%; }
-    .header { flex-wrap:wrap; height:auto; padding:10px 12px; }
-    .bal-pill { flex-wrap:wrap; }
-    #chart { height:320px !important; min-height:320px; }
-    .mobile-nav { display:flex; }
-    .stat-grid { grid-template-columns:1fr 1fr; }
-  }
-</style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Web Broker - MT5 Live</title>
+  <script src="https://unpkg.com/lightweight-charts@4.1.0/dist/lightweight-charts.standalone.production.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      font-family: Inter, Arial, sans-serif;
+    }
+
+    body {
+      margin: 0;
+      background: #0b0e11;
+      color: #e6edf3;
+    }
+
+    .header {
+      min-height: 72px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      border-bottom: 1px solid #232b36;
+      flex-wrap: wrap;
+      gap: 12px;
+      position: sticky;
+      top: 0;
+      background: #0b0e11;
+      z-index: 20;
+    }
+
+    .logo {
+      font-size: 22px;
+      font-weight: 800;
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .logo-mark {
+      width: 36px;
+      height: 36px;
+      border-radius: 8px;
+      background: #f0b90b;
+      color: #000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .bal {
+      background: #1a2029;
+      border: 1px solid #232b36;
+      padding: 14px 22px;
+      border-radius: 16px;
+      display: flex;
+      gap: 28px;
+      flex-wrap: wrap;
+    }
+
+    .bal span {
+      display: flex;
+      flex-direction: column;
+      min-width: 95px;
+    }
+
+    .bal small {
+      font-size: 13px;
+      color: #8b98a9;
+      text-transform: uppercase;
+      font-weight: 700;
+    }
+
+    .bal b {
+      font-size: 26px;
+    }
+
+    .btn {
+      border: none;
+      padding: 12px 18px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-weight: 700;
+    }
+
+    .btn-yellow {
+      background: #f0b90b;
+      color: #000;
+    }
+
+    .btn-ghost {
+      background: #1a2029;
+      color: #fff;
+      border: 1px solid #232b36;
+    }
+
+    .btn-green {
+      background: #0ecb81;
+      color: #fff;
+    }
+
+    .btn-red {
+      background: #f6465d;
+      color: #fff;
+    }
+
+    .layout {
+      display: flex;
+      height: calc(100vh - 72px);
+      overflow: hidden;
+    }
+
+    .watch {
+      width: 260px;
+      background: #151a22;
+      border-right: 1px solid #232b36;
+      overflow-y: auto;
+    }
+
+    .witem {
+      display: flex;
+      justify-content: space-between;
+      padding: 13px 14px;
+      cursor: pointer;
+      border-left: 3px solid transparent;
+    }
+
+    .witem.active {
+      background: #1a2029;
+      border-left-color: #f0b90b;
+    }
+
+    .main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      overflow: hidden;
+    }
+
+    .chead {
+      padding: 12px 16px 0;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .tf {
+      display: flex;
+      gap: 4px;
+      background: #151a22;
+      border: 1px solid #232b36;
+      border-radius: 8px;
+      padding: 3px;
+    }
+
+    .tf button {
+      background: transparent;
+      color: #8b98a9;
+      border: none;
+      padding: 7px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    .tf button.active {
+      background: #fff;
+      color: #000;
+    }
+
+    .chartbox {
+      margin: 12px 16px;
+      background: #151a22;
+      border: 1px solid #232b36;
+      border-radius: 12px;
+      padding: 12px;
+    }
+
+    #chart {
+      width: 100% !important;
+      height: 520px !important;
+    }
+
+    .bottom {
+      flex: 1;
+      margin: 0 16px 12px;
+      background: #151a22;
+      border: 1px solid #232b36;
+      border-radius: 12px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .btabs {
+      display: flex;
+      border-bottom: 1px solid #232b36;
+    }
+
+    .btab {
+      background: transparent;
+      color: #8b98a9;
+      border: none;
+      padding: 12px 16px;
+      cursor: pointer;
+    }
+
+    .btab.active {
+      color: #fff;
+      border-bottom: 2px solid #f0b90b;
+    }
+
+    .bcontent {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px;
+    }
+
+    .trow {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px;
+      background: #0b0e11;
+      border: 1px solid #232b36;
+      border-radius: 10px;
+      margin-bottom: 8px;
+      flex-wrap: wrap;
+      gap: 8px;
+      cursor: pointer;
+    }
+
+    .trow button {
+      background: #f6465d;
+      color: #fff;
+      border: none;
+      padding: 8px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+
+    .panel {
+      width: 320px;
+      background: #151a22;
+      border-left: 1px solid #232b36;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      overflow-y: auto;
+    }
+
+    .field label {
+      font-size: 12px;
+      color: #8b98a9;
+      display: block;
+      margin-bottom: 6px;
+    }
+
+    .field select,
+    .field input {
+      width: 100%;
+      padding: 11px;
+      border-radius: 10px;
+      border: 1px solid #232b36;
+      background: #0b0e11;
+      color: #fff;
+    }
+
+    .row2 {
+      display: flex;
+      gap: 8px;
+    }
+
+    .row2 .field {
+      flex: 1;
+    }
+
+    .bs {
+      display: flex;
+      gap: 8px;
+    }
+
+    .buy {
+      flex: 1;
+      background: #0ecb81;
+      color: #fff;
+      border: none;
+      padding: 16px;
+      border-radius: 10px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .sell {
+      flex: 1;
+      background: #f6465d;
+      color: #fff;
+      border: none;
+      padding: 16px;
+      border-radius: 10px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.7);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      z-index: 100;
+      padding: 16px;
+    }
+
+    .mcard {
+      background: #151a22;
+      border: 1px solid #232b36;
+      padding: 22px;
+      border-radius: 16px;
+      width: 100%;
+      max-width: 440px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .mcard input {
+      padding: 12px;
+      background: #0b0e11;
+      color: #fff;
+      border: 1px solid #232b36;
+      border-radius: 10px;
+      width: 100%;
+    }
+
+    .badge {
+      font-size: 11px;
+      background: #1a2029;
+      border: 1px solid #232b36;
+      padding: 3px 8px;
+      border-radius: 20px;
+    }
+
+    .trend-badge {
+      font-size: 12px;
+      font-weight: 800;
+      padding: 5px 10px;
+      border-radius: 20px;
+    }
+
+    .trend-up {
+      background: #0ecb81;
+      color: #000;
+    }
+
+    .trend-down {
+      background: #f6465d;
+      color: #fff;
+    }
+
+    .trend-side {
+      background: #1a2029;
+      color: #fff;
+    }
+
+    .auth-wrap {
+      min-height: calc(100vh - 72px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .auth-card {
+      background: #151a22;
+      border: 1px solid #232b36;
+      padding: 28px;
+      border-radius: 16px;
+      width: 100%;
+      max-width: 420px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .auth-card input {
+      padding: 13px;
+      border-radius: 10px;
+      border: 1px solid #232b36;
+      background: #0b0e11;
+      color: #fff;
+      width: 100%;
+    }
+
+    @media (max-width: 980px) {
+      .layout {
+        flex-direction: column;
+        height: auto;
+        overflow: visible;
+      }
+
+      .watch {
+        width: 100%;
+        max-height: 220px;
+      }
+
+      .panel {
+        width: 100%;
+      }
+
+      #chart {
+        height: 400px !important;
+      }
+    }
+  </style>
 </head>
 <body>
-<header class="header">
-  <div class="logo"><div class="logo-mark">W</div> Web Broker</div>
-  <nav class="nav">
-    <button class="nav-btn active" onclick="showTab('trade')" id="nav-trade">Trade</button>
-    <button class="nav-btn" onclick="showTab('leaderboard')" id="nav-leaderboard">Leaderboard</button>
-    <button class="nav-btn" onclick="showTab('admin')" id="nav-admin" style="display:none">Admin</button>
-  </nav>
-  <div class="header-right">
-    <div class="bal-pill"><span>Balance <b id="balance">$0.00</b></span><span>Equity <b id="equity">$0.00</b></span><span>Floating <b id="floating">$0.0000</b></span><span>Today <b id="todayPnL">$0.00</b></span></div>
-    <button class="btn btn-yellow" onclick="showDeposit()">+ Add Funds</button>
-    <button class="btn btn-ghost" onclick="showWithdraw()">Withdraw</button>
-    <button class="btn btn-ghost" onclick="logout()">Logout</button>
-  </div>
-</header>
 
-<div id="authScreen" class="auth-wrap">
-  <div class="auth-card">
-    <div style="font-size:32px; font-weight:900">Web Broker</div>
-    <p style="color:var(--muted); margin:0; font-size:14px">Trade Forex & Crypto with 0.0001 to 5.00 lots. Fast execution, live charts, daily profit tracking.</p>
-    <input id="authName" placeholder="Your Name (for Register)">
-    <input id="authEmail" placeholder="Email">
-    <input id="authPass" type="password" placeholder="Password">
-    <button class="btn btn-yellow" style="padding:13px" onclick="register()">Create Account - Get $1000</button>
-    <button class="btn btn-ghost" style="padding:13px" onclick="login()">Login</button>
-    <p id="authMsg" style="font-size:13px; color:#f6465d"></p>
-  </div>
-</div>
+  <header class="header">
+    <div class="logo">
+      <div class="logo-mark">W</div>
+      Web Broker
+    </div>
+    <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+      <div class="bal">
+        <span>
+          <small>Balance</small>
+          <b id="balance">$0.00</b>
+        </span>
+        <span>
+          <small>Equity</small>
+          <b id="equity">$0.00</b>
+        </span>
+        <span>
+          <small>Floating</small>
+          <b id="floating">$0.00</b>
+        </span>
+        <span>
+          <small>Today</small>
+          <b id="todayPnL">$0.00</b>
+        </span>
+      </div>
+      <button class="btn btn-yellow" onclick="showDeposit()">+ Add Funds</button>
+      <button class="btn btn-ghost" onclick="showWithdraw()">Withdraw</button>
+      <button class="btn btn-ghost" onclick="logout()">Logout</button>
+    </div>
+  </header>
 
-<main id="mainScreen" style="display:none">
-  <div id="view-trade">
-    <div class="app-layout">
-      <aside class="watchlist">
-        <div class="watchlist-head">Watchlist <span>12 pairs - Click to change chart</span></div>
-        <div id="watchlist" style="overflow-y:auto"></div>
+  <!-- LOGIN -->
+  <div id="authScreen" class="auth-wrap">
+    <div class="auth-card">
+      <div style="font-size:32px; font-weight:900;">Web Broker</div>
+      <input id="authName" placeholder="Your Name">
+      <input id="authEmail" placeholder="Email">
+      <input id="authPass" type="password" placeholder="Password">
+      <button class="btn btn-yellow" onclick="register()">Create Account - Get $1000</button>
+      <button class="btn btn-ghost" onclick="login()">Login</button>
+      <p id="authMsg" style="color:#f6465d;"></p>
+    </div>
+  </div>
+
+  <!-- MAIN -->
+  <main id="mainScreen" style="display:none;">
+    <div class="layout">
+
+      <aside class="watch">
+        <div style="padding:12px; font-weight:700;">
+          Watchlist <span id="liveDot" style="color:#0ecb81;">● LIVE</span>
+        </div>
+        <div id="watchlist"></div>
       </aside>
+
       <section class="main">
-        <div class="chart-head">
-          <div class="chart-title">
-            <h2 id="currentSymbol">EUR/USD</h2>
-            <span><span class="live-dot"></span> <span style="font-size:12px; color:var(--muted)">Live</span></span>
-            <b id="currentPrice" style="font-size:22px">1.08500</b>
-            <span id="pipValueInfo" style="font-size:12px; color:var(--muted)">0.01 lot = $0.10 / pip</span>
+        <div class="chead">
+          <div style="display:flex; gap:12px; align-items:center; flex-wrap:wrap;">
+            <h2 id="symName" style="margin:0;">GBP/JPY</h2>
+            <b id="curPrice" style="font-size:24px;">-</b>
+            <span id="trendBadge" class="trend-badge trend-side">SIDEWAYS</span>
           </div>
-          <div class="tf-row">
-            <button class="tf-btn active" data-tf="1m" onclick="setTimeframe('1m')">1m</button>
-            <button class="tf-btn" data-tf="5m" onclick="setTimeframe('5m')">5m</button>
-            <button class="tf-btn" data-tf="15m" onclick="setTimeframe('15m')">15m</button>
-            <button class="tf-btn" data-tf="30m" onclick="setTimeframe('30m')">30m</button>
-            <button class="tf-btn" data-tf="1h" onclick="setTimeframe('1h')">1h</button>
-            <button class="tf-btn" data-tf="4h" onclick="setTimeframe('4h')">4h</button>
-            <button class="tf-btn" data-tf="1d" onclick="setTimeframe('1d')">1D</button>
+          <div class="tf">
+            <button data-tf="1m" onclick="setTF('1m')">1m</button>
+            <button data-tf="5m" onclick="setTF('5m')">5m</button>
+            <button data-tf="15m" onclick="setTF('15m')">15m</button>
+            <button data-tf="30m" class="active" onclick="setTF('30m')">30m</button>
+            <button data-tf="1h" onclick="setTF('1h')">1h</button>
+            <button data-tf="4h" onclick="setTF('4h')">4h</button>
+            <button data-tf="1d" onclick="setTF('1d')">1D</button>
           </div>
         </div>
-        <div class="chart-box">
-          <div class="chart-meta"><span id="candleSource">Loading chart...</span><span id="chartSymbolLabel">EUR/USD</span></div>
+
+        <div class="chartbox">
+          <div style="display:flex; justify-content:space-between; font-size:12px; color:#8b98a9;">
+            <span id="candleInfo">Loading...</span>
+            <span id="livePrice">-</span>
+          </div>
+          <div style="display:flex; gap:14px; font-size:13px; margin:6px 0;">
+            <span>O <b id="oO">-</b></span>
+            <span>H <b id="oH">-</b></span>
+            <span>L <b id="oL">-</b></span>
+            <span>C <b id="oC">-</b></span>
+            <span id="oCh">-</span>
+            <span style="margin-left:auto; color:#8b98a9;">Green = Buyers &nbsp; Red = Sellers &nbsp; Yellow = SMA 20</span>
+          </div>
           <div id="chart"></div>
-        </div>
-        <div class="bottom">
-          <div class="bottom-tabs">
-            <button class="bottom-tab active" onclick="showBottom('open')" id="bt-open">Open Trades</button>
-            <button class="bottom-tab" onclick="showBottom('daily')" id="bt-daily">Daily History</button>
-            <button class="bottom-tab" onclick="showBottom('history')" id="bt-history">Trade History</button>
+          <div id="learnBox" style="background:#0b0e11; border:1px solid #232b36; border-radius:10px; padding:10px; font-size:13px; margin-top:8px;">
+            <b>Learn:</b> Loading...
           </div>
-          <div class="bottom-content">
-            <div id="bottom-open"><div id="openTrades"></div></div>
-            <div id="bottom-daily" style="display:none">
-              <div class="stat-grid" style="margin-bottom:12px">
-                <div class="stat-card"><label>TODAY P&L</label><b id="dailyToday">$0.00</b><small id="dailyTodaySub" style="color:var(--muted)">0 trades</small></div>
-                <div class="stat-card"><label>TOTAL P&L</label><b id="dailyTotal">$0.00</b><small id="dailyTotalSub" style="color:var(--muted)">All time</small></div>
-                <div class="stat-card"><label>WIN RATE</label><b id="dailyWinRate">0%</b><small id="dailyWinRateSub" style="color:var(--muted)">0 wins / 0 losses</small></div>
-              </div>
-              <div id="dailyList"></div>
+          <div style="display:flex; gap:8px; margin-top:8px;">
+            <button class="btn btn-ghost" onclick="chart.timeScale().fitContent()">Fit</button>
+            <button class="btn btn-ghost" onclick="chart.timeScale().scrollToRealTime()">Go Live</button>
+            <span style="font-size:12px; color:#8b98a9; align-self:center;">Candles move every second like MT5 - watch last candle grow</span>
+          </div>
+        </div>
+
+        <div class="bottom">
+          <div class="btabs">
+            <button class="btab active" onclick="showB('open')" id="bt-open">Open Trades</button>
+            <button class="btab" onclick="showB('hist')" id="bt-hist">History</button>
+          </div>
+          <div class="bcontent">
+            <div id="b-open">
+              <div id="openTrades"></div>
             </div>
-            <div id="bottom-history" style="display:none"><div id="history"></div></div>
+            <div id="b-hist" style="display:none;">
+              <div id="history"></div>
+            </div>
           </div>
         </div>
       </section>
-      <aside class="order-panel">
-        <h3>New Order</h3>
-        <div class="field"><label>Lot Size - 0.0001 to 5.00</label>
-          <select id="lotSelect">
-            <option value="0.0001">0.0001 - Nano ($0.001/pip)</option>
-            <option value="0.001">0.001 - Nano ($0.01/pip)</option>
-            <option value="0.01" selected>0.01 - Micro ($0.10/pip)</option>
-            <option value="0.02">0.02 ($0.20/pip)</option>
-            <option value="0.05">0.05 ($0.50/pip)</option>
-            <option value="0.10">0.10 - Mini ($1/pip)</option>
-            <option value="0.50">0.50 ($5/pip)</option>
-            <option value="1.00">1.00 - Standard ($10/pip)</option>
-            <option value="5.00">5.00 - Max ($50/pip)</option>
+
+      <aside class="panel">
+        <h3 style="margin:0;">New Order</h3>
+
+        <div class="field">
+          <label>Lot Size</label>
+          <select id="lotSel">
+            <option value="0.01" selected>0.01 - Micro</option>
+            <option value="0.05">0.05</option>
+            <option value="0.10">0.10 - Mini</option>
+            <option value="0.50">0.50</option>
+            <option value="1.00">1.00 - Standard</option>
           </select>
         </div>
-        <div class="field"><label>Or type custom lot</label><input id="customLot" type="number" step="0.0001" min="0.0001" max="5" placeholder="e.g 0.03"></div>
-        <div class="row2">
-          <div class="field"><label>Stop Loss</label><input id="slInput" type="number" step="any" placeholder="1.0800"></div>
-          <div class="field"><label>Take Profit</label><input id="tpInput" type="number" step="any" placeholder="1.0900"></div>
+
+        <div style="background:#0b0e11; border:1px solid #232b36; border-radius:10px; padding:12px; display:flex; flex-direction:column; gap:10px;">
+          <b>Risk / Reward in $</b>
+          <div class="row2">
+            <div class="field">
+              <label>Risk - Lose ($)</label>
+              <input id="riskD" type="number" step="0.01" placeholder="0.50 or 1.00">
+            </div>
+            <div class="field">
+              <label>Reward - Win ($)</label>
+              <input id="rewD" type="number" step="0.01" placeholder="5.00 or 4.50">
+            </div>
+          </div>
+          <div id="preview" style="font-size:12px; color:#f0b90b;">Enter Risk $ and Reward $</div>
+          <div class="row2">
+            <div class="field">
+              <label>SL Price</label>
+              <input id="slIn" type="number" step="any">
+            </div>
+            <div class="field">
+              <label>TP Price</label>
+              <input id="tpIn" type="number" step="any">
+            </div>
+          </div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button class="btn btn-ghost" style="padding:6px 10px;" onclick="setRR(0.5, 2.5)">$0.50 / $2.50</button>
+            <button class="btn btn-ghost" style="padding:6px 10px;" onclick="setRR(1, 5)">$1 / $5</button>
+            <button class="btn btn-ghost" style="padding:6px 10px;" onclick="setRR(1, 4.5)">$1 / $4.50</button>
+          </div>
         </div>
-        <div class="buy-sell">
-          <button class="btn-sell" id="sellBtn" onclick="openTrade('SELL')">SELL<br><span id="sellPrice"></span></button>
-          <button class="btn-buy" id="buyBtn" onclick="openTrade('BUY')">BUY<br><span id="buyPrice"></span></button>
+
+        <div class="bs">
+          <button class="sell" onclick="openTrade('SELL')">SELL<br><span id="sellP"></span></button>
+          <button class="buy" onclick="openTrade('BUY')">BUY<br><span id="buyP"></span></button>
         </div>
-        <p id="tradeMsg" style="font-size:13px; color:var(--muted)"></p>
-        <div style="background:#0d1117; border:1px solid var(--border); border-radius:10px; padding:12px; font-size:12px; color:var(--muted)">Tip: Start with 0.0001 if you have $5. Click any open trade to edit SL / TP only.</div>
+        <p id="msg" style="font-size:13px; color:#8b98a9;"></p>
       </aside>
+
+    </div>
+  </main>
+
+  <!-- MODALS -->
+  <div id="depositModal" class="modal" style="display:none;">
+    <div class="mcard">
+      <h3>Add Funds</h3>
+      <input id="depAmt" type="number" placeholder="Min $5">
+      <button class="btn btn-yellow" onclick="doDepositCustom()">Add</button>
+      <button class="btn btn-ghost" onclick="hideDeposit()">Close</button>
     </div>
   </div>
 
-  <div id="view-leaderboard" style="display:none">
-    <div class="page"><h2>Top Traders</h2><p style="color:var(--muted)">Top traders by total profit.</p><div id="leaderboardList">Loading...</div></div>
-  </div>
-
-  <div id="view-admin" style="display:none">
-    <div class="page">
-      <h2>Admin Panel</h2>
-      <div class="stat-grid" style="margin-bottom:16px">
-        <div class="stat-card"><label>Total Users</label><b id="adminUsers">0</b></div>
-        <div class="stat-card"><label>Total Trades</label><b id="adminTrades">0</b></div>
-        <div class="stat-card"><label>Total Balance</label><b id="adminBalance">$0</b></div>
-      </div>
-      <h3>All Users</h3><div id="adminUserList">Loading...</div>
+  <div id="withdrawModal" class="modal" style="display:none;">
+    <div class="mcard">
+      <h3>Withdraw</h3>
+      <input id="wdAmt" type="number" placeholder="Amount">
+      <button class="btn btn-red" onclick="doWithdrawCustom()">Withdraw</button>
+      <button class="btn btn-ghost" onclick="hideWithdraw()">Close</button>
     </div>
   </div>
-</main>
 
-<nav class="mobile-nav" id="mobileNav" style="display:none">
-  <button onclick="showTab('trade')" id="mnav-trade" class="active"><span>📈</span>Trade</button>
-  <button onclick="showTab('leaderboard')" id="mnav-leaderboard"><span>🏆</span>Leaderboard</button>
-  <button onclick="showTab('admin')" id="mnav-admin" style="display:none"><span>🛠</span>Admin</button>
-</nav>
-
-<div id="depositModal" class="modal" style="display:none">
-  <div class="modal-card">
-    <h3 style="margin:0">Add To Balance</h3>
-    <p style="color:var(--muted); margin:0; font-size:13px">Minimum $5.</p>
-    <div class="quick"><button onclick="doDeposit(5)">$5</button><button onclick="doDeposit(10)">$10</button><button onclick="doDeposit(50)">$50</button><button onclick="doDeposit(100)">$100</button><button onclick="doDeposit(1000)">$1000</button></div>
-    <input id="depositAmount" type="number" min="5" placeholder="Or type amount, min $5">
-    <button class="btn btn-yellow" style="padding:12px" onclick="doDepositCustom()">Add To Balance</button>
-    <button class="btn btn-ghost" onclick="hideDeposit()">Close</button>
+  <div id="editModal" class="modal" style="display:none;">
+    <div class="mcard">
+      <h3>Edit TP / SL in $</h3>
+      <p id="editInfo"></p>
+      <label>Risk - Lose $</label>
+      <input id="eRisk" type="number" step="0.01">
+      <label>Reward - Win $</label>
+      <input id="eRew" type="number" step="0.01">
+      <div id="ePrev" style="color:#f0b90b; font-size:12px;"></div>
+      <label>SL Price</label>
+      <input id="eSL" type="number" step="any">
+      <label>TP Price</label>
+      <input id="eTP" type="number" step="any">
+      <button class="btn btn-green" onclick="saveEdit()">Save</button>
+      <button class="btn btn-ghost" onclick="hideEdit()">Close</button>
+    </div>
   </div>
-</div>
-
-<div id="withdrawModal" class="modal" style="display:none">
-  <div class="modal-card">
-    <h3 style="margin:0">Withdraw</h3>
-    <p style="color:var(--muted); margin:0; font-size:13px">Your Balance: <b id="withdrawBalance" style="color:white">$0</b></p>
-    <div class="quick"><button onclick="doWithdraw(10)">$10</button><button onclick="doWithdraw(50)">$50</button><button onclick="doWithdraw(100)">$100</button><button onclick="doWithdraw('ALL')">Withdraw ALL</button></div>
-    <input id="withdrawAmount" type="number" min="1" placeholder="Or type amount to withdraw">
-    <button class="btn btn-red" style="padding:12px" onclick="doWithdrawCustom()">Withdraw Now</button>
-    <button class="btn btn-ghost" onclick="hideWithdraw()">Close</button>
-  </div>
-</div>
-
-<div id="editTradeModal" class="modal" style="display:none">
-  <div class="modal-card">
-    <h3 style="margin:0">Edit Trade - TP / SL Only</h3>
-    <p id="editTradeInfo" style="color:var(--muted); margin:0; font-size:13px"></p>
-    <label style="font-size:12px; color:var(--muted)">Symbol - Cannot Change</label><input id="editSymbol" disabled>
-    <label style="font-size:12px; color:var(--muted)">Lot - Cannot Change</label><input id="editLot" disabled>
-    <label style="font-size:12px; color:var(--muted)">Open Price - Cannot Change</label><input id="editOpenPrice" disabled>
-    <label>Stop Loss - You Can Change</label><input id="editSL" type="number" step="any" placeholder="Leave empty to remove SL">
-    <label>Take Profit - You Can Change</label><input id="editTP" type="number" step="any" placeholder="Leave empty to remove TP">
-    <button class="btn btn-green" style="padding:12px" onclick="saveEditTrade()">Save TP / SL</button>
-    <button class="btn btn-ghost" onclick="hideEditTrade()">Close</button>
-  </div>
-</div>
 
 <script>
-let token = localStorage.getItem('nano_token') || '';
-let currentSymbol = 'EURUSD';
-let currentTimeframe = '1m';
-let chart = null, candleSeries = null, prices = {};
-let isAdmin = false;
-let BASE = "https://raymonddomain.dev"
-let localPrices = {};
-let openTradesLocal = [];
-let myBalance = 0;
-let lastCandle = null;
-let lastCandleTime = 0;
-let editingTradeId = null;
-let closingTrades = new Set();
-let watchlistBuilt = false;
-let candleLoadId = 0;
-let SYMBOL_NAMES = { 'EURUSD':'EUR/USD','GBPUSD':'GBP/USD','USDJPY':'USD/JPY','AUDUSD':'AUD/USD','USDCAD':'USD/CAD','USDCHF':'USD/CHF','NZDUSD':'NZD/USD','EURGBP':'EUR/GBP','EURJPY':'EUR/JPY','GBPJPY':'GBP/JPY','XAUUSD':'Gold','BTCUSD':'BTC/USD' };
-let SYMBOL_ORDER = ['EURUSD','GBPUSD','USDJPY','AUDUSD','USDCAD','USDCHF','NZDUSD','EURGBP','EURJPY','GBPJPY','XAUUSD','BTCUSD'];
+  // ============================================================
+  // BASE - AUTO: localhost uses localhost:3000, live uses domain
+  // BUG FIX: Before it always used raymonddomain even on localhost,
+  // so price looked dead on localhost:5500
+  // ============================================================
+  let BASE = 'http://localhost:5000';
+  if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
+    BASE = 'https://raymonddomain.dev';
+  }
 
-function getDecimals(sym) {
-  if (sym === 'USDJPY' || sym === 'EURJPY' || sym === 'GBPJPY') return 3;
-  if (sym === 'XAUUSD' || sym === 'BTCUSD') return 2;
-  return 5;
-}
-function getVol(sym) {
-  const v = { 'EURUSD': 0.00003, 'GBPUSD': 0.00003, 'USDJPY': 0.003, 'AUDUSD': 0.00003, 'USDCAD': 0.00003, 'USDCHF': 0.00003, 'NZDUSD': 0.00003, 'EURGBP': 0.00002, 'EURJPY': 0.004, 'GBPJPY': 0.004, 'XAUUSD': 0.05, 'BTCUSD': 1.5 };
-  return v[sym] || 0.00003;
-}
-function getTfSec(tf) { const m = { '1m': 60, '5m': 300, '15m': 900, '30m': 1800, '1h': 3600, '4h': 14400, '1d': 86400 }; return m[tf] || 60; }
-function calcProfitLocal(t, price) {
-  let diff = t.type === 'BUY' ? price - t.openPrice : t.openPrice - price;
-  if (t.symbol === 'BTCUSD') return parseFloat((diff * t.lot * 100).toFixed(4));
-  let pipSize = t.symbol.includes('JPY') ? 0.01 : t.symbol === 'XAUUSD' ? 0.1 : 0.0001;
-  let pipVal = t.symbol.includes('JPY') ? 9 : 10;
-  return parseFloat(((diff / pipSize) * pipVal * t.lot).toFixed(4));
-}
-function fmtMoney2(v) { return '$' + Number(v || 0).toFixed(2); }
-function fmtMoney4(v) { return '$' + Number(v || 0).toFixed(4); }
-function fmtProfit(profit, lot) {
-  if (!lot || lot < 0.01) return '$' + Number(profit || 0).toFixed(4);
-  return '$' + Number(profit || 0).toFixed(2);
-}
-function updateNavVisibility() {
-  const showAdmin = !!isAdmin;
-  const topAdmin = document.getElementById('nav-admin');
-  const mobAdmin = document.getElementById('mnav-admin');
-  if (topAdmin) topAdmin.style.display = showAdmin ? 'block' : 'none';
-  if (mobAdmin) mobAdmin.style.display = showAdmin ? 'flex' : 'none';
-  const mobNav = document.getElementById('mobileNav');
-  if (mobNav && token) mobNav.style.display = '';
-}
-function showTab(name) {
-  document.getElementById('view-trade').style.display = name === 'trade' ? 'block' : 'none';
-  document.getElementById('view-leaderboard').style.display = name === 'leaderboard' ? 'block' : 'none';
-  document.getElementById('view-admin').style.display = name === 'admin' ? 'block' : 'none';
-  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
-  const nav = document.getElementById('nav-' + name);
-  if (nav) nav.classList.add('active');
-  document.querySelectorAll('.mobile-nav button').forEach(b => b.classList.remove('active'));
-  const mnav = document.getElementById('mnav-' + name);
-  if (mnav) mnav.classList.add('active');
-  window.scrollTo({ top: 0, behavior: 'smooth' });
-  if (name === 'leaderboard') loadLeaderboard();
-  if (name === 'admin') loadAdmin();
-  if (name === 'trade' && chart) setTimeout(() => { const el = document.getElementById('chart'); if (el && el.clientWidth > 0) chart.resize(el.clientWidth, 360); chart.timeScale().fitContent(); }, 100);
-}
-function showBottom(name) {
-  document.getElementById('bottom-open').style.display = name === 'open' ? 'block' : 'none';
-  document.getElementById('bottom-daily').style.display = name === 'daily' ? 'block' : 'none';
-  document.getElementById('bottom-history').style.display = name === 'history' ? 'block' : 'none';
-  document.querySelectorAll('.bottom-tab').forEach(b => b.classList.remove('active'));
-  document.getElementById('bt-' + name).classList.add('active');
-  if (name === 'daily') loadDailyHistory();
-}
-function setTimeframe(tf) {
-  currentTimeframe = tf;
-  document.querySelectorAll('.tf-btn').forEach(b => b.classList.toggle('active', b.dataset.tf === tf));
-  lastCandle = null; lastCandleTime = 0;
-  loadCandles(currentSymbol);
-}
-async function register() {
-  const name = document.getElementById('authName').value;
-  const email = document.getElementById('authEmail').value;
-  const password = document.getElementById('authPass').value;
-  if (!name || !email || !password) return alert('Fill all fields');
-  const res = await fetch(BASE +'/api/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, email, password }) });
-  const data = await res.json();
-  if (data.token) { token = data.token; localStorage.setItem('nano_token', token); isAdmin = data.user.isAdmin; showMain(); }
-  else document.getElementById('authMsg').innerText = data.message;
-}
-async function login() {
-  const email = document.getElementById('authEmail').value;
-  const password = document.getElementById('authPass').value;
-  const res = await fetch(BASE +'/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password }) });
-  const data = await res.json();
-  if (data.token) { token = data.token; localStorage.setItem('nano_token', token); isAdmin = data.user.isAdmin; showMain(); }
-  else document.getElementById('authMsg').innerText = data.message;
-}
-function logout() { localStorage.removeItem('nano_token'); location.reload(); }
+  let token = localStorage.getItem('nano_token') || '';
 
-// V20: ZOOM FIXED TO 40 ONLY - MIN 40 / MAX 40 - price numbers locked
-let isClampingZoom = false;
-let candleCount = 100;
-function clampZoom() {
-  if (!chart || isClampingZoom) return;
-  try {
-    const range = chart.timeScale().getVisibleLogicalRange();
-    if (!range) return;
-    const MIN_BARS = 40;
-    const MAX_BARS = 40;
-    let from = range.from, to = range.to;
-    let width = to - from;
-    if (width < MIN_BARS || width > MAX_BARS) {
-      const mid = (from + to) / 2;
-      from = mid - 20; to = mid + 20;
-    }
-    if (to > candleCount + 4) { const shift = to - (candleCount + 4); from -= shift; to -= shift; }
-    if (from < -4) { const shift = -4 - from; from += shift; to += shift; }
-    if (from !== range.from || to !== range.to) {
-      isClampingZoom = true;
-      chart.timeScale().setVisibleLogicalRange({ from, to });
-      setTimeout(() => { isClampingZoom = false; }, 50);
-    }
-    // Also lock price scale - never let it stretch out
-    try { candleSeries.priceScale().applyOptions({ autoScale: true, scaleMargins: { top: 0.08, bottom: 0.08 } }); } catch(e) {}
-  } catch(e) {}
-}
+  // Keep last pair / timeframe after refresh - never reset to EURUSD
+  if (!localStorage.getItem('wb_symbol')) {
+    localStorage.setItem('wb_symbol', 'GBPJPY');
+  }
+  if (!localStorage.getItem('wb_tf')) {
+    localStorage.setItem('wb_tf', '30m');
+  }
 
-function startMT5Engine() {
-  setInterval(() => {
-    if (!localPrices[currentSymbol] || !candleSeries) return;
-    for (let sym in localPrices) {
-      localPrices[sym] += (Math.random() - 0.5) * getVol(sym) * 2;
-      localPrices[sym] = parseFloat(localPrices[sym].toFixed(getDecimals(sym)));
+  let cur = localStorage.getItem('wb_symbol') || 'GBPJPY';
+  let tf = localStorage.getItem('wb_tf') || '30m';
+
+  let chart = null;
+  let series = null;
+  let smaSeries = null;
+  let prices = {};
+  let openLocal = [];
+  let myBalance = 0;
+  let isAdmin = false;
+  let lastCandle = null;
+  let editId = null;
+  let loadId = 0;
+  let priceLines = [];
+  let closingIds = new Set();
+  let lastSyncAt = 0;
+
+  // Same SYMBOLS as backend - pipSize / pipValue / decimals
+  let SYM = {
+    'EURUSD': { name: 'Euro / US Dollar', pipSize: 0.0001, pipValuePerLot: 10, decimals: 5 },
+    'GBPUSD': { name: 'Pound / US Dollar', pipSize: 0.0001, pipValuePerLot: 10, decimals: 5 },
+    'USDJPY': { name: 'Dollar / Yen', pipSize: 0.01, pipValuePerLot: 9, decimals: 3 },
+    'AUDUSD': { name: 'Aussie / US Dollar', pipSize: 0.0001, pipValuePerLot: 10, decimals: 5 },
+    'USDCAD': { name: 'Dollar / Canadian', pipSize: 0.0001, pipValuePerLot: 10, decimals: 5 },
+    'USDCHF': { name: 'Dollar / Swiss Franc', pipSize: 0.0001, pipValuePerLot: 10, decimals: 5 },
+    'NZDUSD': { name: 'Kiwi / US Dollar', pipSize: 0.0001, pipValuePerLot: 10, decimals: 5 },
+    'EURGBP': { name: 'Euro / Pound', pipSize: 0.0001, pipValuePerLot: 10, decimals: 5 },
+    'EURJPY': { name: 'Euro / Yen', pipSize: 0.01, pipValuePerLot: 9, decimals: 3 },
+    'GBPJPY': { name: 'Pound / Yen', pipSize: 0.01, pipValuePerLot: 9, decimals: 3 },
+    'XAUUSD': { name: 'Gold', pipSize: 0.1, pipValuePerLot: 10, decimals: 2 },
+    'BTCUSD': { name: 'Bitcoin', pipSize: 1, pipValuePerLot: 1, decimals: 2 }
+  };
+
+  let ORDER = ['EURUSD', 'GBPUSD', 'USDJPY', 'AUDUSD', 'USDCAD', 'USDCHF', 'NZDUSD', 'EURGBP', 'EURJPY', 'GBPJPY', 'XAUUSD', 'BTCUSD'];
+
+  // Same profit formula as backend
+  function calcProfit(symbol, type, lot, open, current) {
+    let info = SYM[symbol];
+    if (!info) return 0;
+    let diff = type === 'BUY' ? current - open : open - current;
+    if (symbol === 'BTCUSD') {
+      return parseFloat((diff * lot * 100).toFixed(4));
     }
-    const price = localPrices[currentSymbol];
-    const dec = getDecimals(currentSymbol);
-    document.getElementById('currentPrice').innerText = price.toFixed(dec);
-    document.getElementById('buyPrice').innerText = price.toFixed(dec);
-    document.getElementById('sellPrice').innerText = price.toFixed(dec);
-    const tfSec = getTfSec(currentTimeframe);
-    const nowSec = Math.floor(Date.now() / 1000);
-    const bucket = Math.floor(nowSec / tfSec) * tfSec;
-    if (lastCandle) {
-      if (bucket > lastCandleTime) {
-        lastCandle = { time: bucket, open: price, high: price, low: price, close: price };
-        lastCandleTime = bucket;
-        candleCount++;
-      } else {
-        lastCandle.close = price;
-        if (price > lastCandle.high) lastCandle.high = price;
-        if (price < lastCandle.low) lastCandle.low = price;
+    return parseFloat(((diff / info.pipSize) * info.pipValuePerLot * lot).toFixed(4));
+  }
+
+  // Dollars -> Price
+  function d2p(sym, type, lot, open, dollars, isSL) {
+    if (!dollars || !lot) return null;
+    if (sym === 'BTCUSD') {
+      let diff = dollars / (lot * 100);
+      return type === 'BUY' ? (isSL ? open - diff : open + diff) : (isSL ? open + diff : open - diff);
+    }
+    let info = SYM[sym];
+    let diff = dollars * info.pipSize / (info.pipValuePerLot * lot);
+    return type === 'BUY' ? (isSL ? open - diff : open + diff) : (isSL ? open + diff : open - diff);
+  }
+
+  // Price -> Dollars
+  function p2d(symbol, type, lot, open, price) {
+    return Math.abs(calcProfit(symbol, type, lot, open, price));
+  }
+
+  function dec(s) {
+    return SYM[s] ? SYM[s].decimals : 5;
+  }
+
+  function priceFmt(s) {
+    let d = dec(s);
+    return {
+      type: 'price',
+      precision: d,
+      minMove: d === 3 ? 0.001 : d === 2 ? 0.01 : 0.00001
+    };
+  }
+
+  function m2(v) {
+    return '$' + Number(v || 0).toFixed(2);
+  }
+
+  // Small profit shows 4 decimals, not $0.00
+  function fp(p) {
+    let v = Number(p || 0);
+    if (Math.abs(v) < 1) {
+      return '$' + v.toFixed(4);
+    }
+    return '$' + v.toFixed(2);
+  }
+
+  function headers() {
+    return {
+      'Content-Type': 'application/json',
+      'Authorization': 'Bearer ' + token
+    };
+  }
+
+  function authHeaders() {
+    return { 'Authorization': 'Bearer ' + token };
+  }
+
+  function showB(n) {
+    document.getElementById('b-open').style.display = n === 'open' ? 'block' : 'none';
+    document.getElementById('b-hist').style.display = n === 'hist' ? 'block' : 'none';
+    document.querySelectorAll('.btab').forEach(b => b.classList.remove('active'));
+    document.getElementById('bt-' + n).classList.add('active');
+  }
+
+  function setTF(t) {
+    tf = t;
+    localStorage.setItem('wb_tf', t);
+    document.querySelectorAll('.tf button').forEach(b => {
+      b.classList.toggle('active', b.dataset.tf === t);
+    });
+    lastCandle = null;
+    loadCandles(cur);
+  }
+
+  async function register() {
+    let name = document.getElementById('authName').value.trim();
+    let email = document.getElementById('authEmail').value.trim();
+    let password = document.getElementById('authPass').value;
+    let r = await fetch(BASE + '/api/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, email, password })
+    });
+    let d = await r.json();
+    if (!r.ok) return document.getElementById('authMsg').innerText = d.message;
+    token = d.token;
+    localStorage.setItem('nano_token', token);
+    showMain();
+  }
+
+  async function login() {
+    let email = document.getElementById('authEmail').value.trim();
+    let password = document.getElementById('authPass').value;
+    let r = await fetch(BASE + '/api/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password })
+    });
+    let d = await r.json();
+    if (!r.ok) return document.getElementById('authMsg').innerText = d.message;
+    token = d.token;
+    localStorage.setItem('nano_token', token);
+    showMain();
+  }
+
+  function logout() {
+    localStorage.removeItem('nano_token');
+    location.reload();
+  }
+
+  function showMain() {
+    document.getElementById('authScreen').style.display = 'none';
+    document.getElementById('mainScreen').style.display = 'block';
+    buildWatch();
+    initChart();
+    document.querySelectorAll('.tf button').forEach(b => {
+      b.classList.toggle('active', b.dataset.tf === tf);
+    });
+    selectSymbol(cur);
+    syncFull();
+    // BUG FIX: was 5s / 10s before, so candles looked frozen. Now 1.5s.
+    setInterval(syncLite, 1500);
+  }
+
+  function initChart() {
+    let el = document.getElementById('chart');
+    if (chart) return;
+
+    chart = LightweightCharts.createChart(el, {
+      layout: { background: { color: '#151a22' }, textColor: '#e6edf3' },
+      grid: { vertLines: { color: '#232b36' }, horzLines: { color: '#232b36' } },
+      width: el.clientWidth || 600,
+      height: 520,
+      handleScroll: { mouseWheel: true, pressedMouseMove: true },
+      handleScale: { axisPressedMouseMove: true, mouseWheel: true, pinch: true },
+      timeScale: { timeVisible: true, secondsVisible: false, rightOffset: 8, barSpacing: 10 },
+      crosshair: { mode: 1 },
+      rightPriceScale: { autoScale: true, scaleMargins: { top: 0.1, bottom: 0.1 } }
+    });
+
+    series = chart.addCandlestickSeries({
+      upColor: '#0ecb81',
+      downColor: '#f6465d',
+      wickUpColor: '#0ecb81',
+      wickDownColor: '#f6465d',
+      priceFormat: priceFmt(cur),
+      priceLineVisible: true,
+      lastValueVisible: true
+    });
+
+    smaSeries = chart.addLineSeries({
+      color: '#f0b90b',
+      lineWidth: 2,
+      priceLineVisible: false,
+      lastValueVisible: false
+    });
+
+    new ResizeObserver(() => {
+      if (chart && el.clientWidth > 0) {
+        chart.resize(el.clientWidth, 520);
       }
-      candleSeries.update(lastCandle);
+    }).observe(el);
+  }
+
+  function updateLearn(candles) {
+    if (!candles || candles.length < 20) return;
+    let last = candles[candles.length - 1];
+    let sma = 0;
+    for (let i = candles.length - 20; i < candles.length; i++) {
+      sma += candles[i].close;
     }
-    updateWatchlistPrices();
-    let floating = 0;
-    openTradesLocal.forEach(t => {
-      const p = localPrices[t.symbol] || t.openPrice;
-      t.profit = calcProfitLocal(t, p);
-      floating += t.profit;
-      const el = document.getElementById('profit-' + t._id);
-      if (el) { el.innerText = fmtProfit(t.profit, t.lot); el.style.color = t.profit >= 0 ? '#0ecb81' : '#f6465d'; }
-      const nowEl = document.getElementById('now-' + t._id);
-      if (nowEl) nowEl.innerText = p.toFixed(getDecimals(t.symbol));
-      if (!closingTrades.has(t._id)) {
-        let hit = null;
-        if (t.type === 'BUY') {
-          if (t.stopLoss && p <= t.stopLoss) hit = 'Stop Loss';
-          if (t.takeProfit && p >= t.takeProfit) hit = 'Take Profit';
-        } else {
-          if (t.stopLoss && p >= t.stopLoss) hit = 'Stop Loss';
-          if (t.takeProfit && p <= t.takeProfit) hit = 'Take Profit';
-        }
-        if (hit) { closingTrades.add(t._id); closeTradeAuto(t._id, hit, t.profit); }
+    sma /= 20;
+    let first = candles[candles.length - 20].close;
+    let ch = (last.close - first) / first * 100;
+    let badge = document.getElementById('trendBadge');
+    let learn = document.getElementById('learnBox');
+
+    if (last.close > sma && ch > 0.02) {
+      badge.className = 'trend-badge trend-up';
+      badge.innerText = '▲ UPTREND';
+      learn.innerHTML = '<b>Learn:</b> Price ABOVE yellow SMA, going UP. Buyers winning - MT5 traders look for BUY.';
+    } else if (last.close < sma && ch < -0.02) {
+      badge.className = 'trend-badge trend-down';
+      badge.innerText = '▼ DOWNTREND';
+      learn.innerHTML = '<b>Learn:</b> Price BELOW yellow SMA, going DOWN. Sellers winning - MT5 traders look for SELL.';
+    } else {
+      badge.className = 'trend-badge trend-side';
+      badge.innerText = '◐ SIDEWAYS';
+      learn.innerHTML = '<b>Learn:</b> Price sideways around yellow line. Smart traders WAIT.';
+    }
+
+    let smaData = [];
+    for (let i = 19; i < candles.length; i++) {
+      let s = 0;
+      for (let j = i - 19; j <= i; j++) {
+        s += candles[j].close;
+      }
+      smaData.push({ time: candles[i].time, value: s / 20 });
+    }
+    smaSeries.setData(smaData);
+  }
+
+  async function loadCandles(sym) {
+    if (!series) return;
+    let my = ++loadId;
+    document.getElementById('candleInfo').innerText = 'Loading ' + (SYM[sym]?.name || sym) + ' ' + tf + '...';
+    try {
+      let r = await fetch(BASE + `/api/candles/${sym}?timeframe=${tf}`, { headers: authHeaders() });
+      let data = await r.json();
+      if (my !== loadId || sym !== cur) return;
+      let clean = data
+        .filter(c => c && c.time)
+        .sort((a, b) => a.time - b.time)
+        .filter((c, i, a) => i === 0 || c.time !== a[i - 1].time);
+      series.applyOptions({ priceFormat: priceFmt(sym) });
+      series.setData(clean);
+      if (clean.length) {
+        lastCandle = { ...clean[clean.length - 1] };
+        document.getElementById('candleInfo').innerText = 'Showing ' + (SYM[sym]?.name || sym) + ' - ' + clean.length + ' candles - ' + tf + ' - LIVE';
+        chart.timeScale().fitContent();
+        updateLearn(clean);
+        drawLines();
+      }
+    } catch (e) {
+      console.log('Candles failed', e);
+    }
+  }
+
+  async function selectSymbol(sym) {
+    cur = sym;
+    localStorage.setItem('wb_symbol', sym);
+    loadId++;
+    document.getElementById('symName').innerText = SYM[sym]?.name || sym;
+    document.querySelectorAll('.witem').forEach(e => {
+      e.classList.toggle('active', e.dataset.sym === sym);
+    });
+    lastCandle = null;
+    if (series) series.setData([]);
+    // Do NOT clear openLocal here - switching pair never deletes trades
+    await loadCandles(sym);
+    updatePreview();
+  }
+
+  function buildWatch() {
+    let div = document.getElementById('watchlist');
+    if (div.children.length) return;
+    ORDER.forEach(s => {
+      let it = document.createElement('div');
+      it.className = 'witem' + (s === cur ? ' active' : '');
+      it.dataset.sym = s;
+      it.innerHTML = `<div><b>${SYM[s].name}</b><small>${s}</small></div><div id="wp-${s}">--</div>`;
+      it.onclick = () => selectSymbol(s);
+      div.appendChild(it);
+    });
+  }
+
+  function drawLines() {
+    if (!series) return;
+    priceLines.forEach(l => {
+      try { series.removePriceLine(l); } catch (e) {}
+    });
+    priceLines = [];
+    openLocal.filter(t => t.symbol === cur).forEach(t => {
+      if (t.openPrice) {
+        priceLines.push(series.createPriceLine({
+          price: t.openPrice,
+          color: '#f0b90b',
+          lineWidth: 1,
+          title: 'OPEN ' + t.type
+        }));
+      }
+      if (t.stopLoss) {
+        priceLines.push(series.createPriceLine({
+          price: t.stopLoss,
+          color: '#f6465d',
+          lineWidth: 1,
+          lineStyle: 2,
+          title: 'SL -$' + p2d(t.symbol, t.type, t.lot, t.openPrice, t.stopLoss).toFixed(2)
+        }));
+      }
+      if (t.takeProfit) {
+        priceLines.push(series.createPriceLine({
+          price: t.takeProfit,
+          color: '#0ecb81',
+          lineWidth: 1,
+          lineStyle: 2,
+          title: 'TP +$' + p2d(t.symbol, t.type, t.lot, t.openPrice, t.takeProfit).toFixed(2)
+        }));
       }
     });
-    const floatEl = document.getElementById('floating');
-    floatEl.innerText = fmtMoney4(floating);
-    floatEl.style.color = floating >= 0 ? '#0ecb81' : '#f6465d';
-    document.getElementById('equity').innerText = fmtMoney2(myBalance + floating);
-  }, 200);
-}
-async function closeTradeAuto(id, reason, profit) {
-  const res = await fetch(BASE +`/api/trade/close/${id}`, { method: 'POST', headers: { 'Authorization': 'Bearer ' + token } });
-  const data = await res.json();
-  alert(`${reason} Hit! Trade closed automatically.\nProfit: ${fmtProfit(data.trade?.profit ?? profit, 0.0001)}`);
-  closingTrades.delete(id);
-  syncFull();
-}
-async function checkCandleSource() {
-  try {
-    const res = await fetch(BASE + '/api/candles-source');
-    const d = await res.json();
-    const el = document.getElementById('candleSource');
-    el.innerText = 'Live Chart'; el.style.color = '#0ecb81';
-  } catch(e) {}
-}
-function showMain() {
-  document.getElementById('authScreen').style.display = 'none';
-  document.getElementById('mainScreen').style.display = 'block';
-  updateNavVisibility();
-  buildWatchlist();
-  initChart(); selectSymbol('EURUSD');
-  startMT5Engine();
-  checkCandleSource();
-  syncFull();
-  setInterval(syncLite, 60000);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) syncLite(); });
-}
-function initChart() {
-  const chartEl = document.getElementById('chart');
-  if (chart) return;
-  chart = LightweightCharts.createChart(chartEl, {
-    layout: { background: { color: '#151a22' }, textColor: '#e6edf3' },
-    grid: { vertLines: { color: '#232b36' }, horzLines: { color: '#232b36' } },
-    width: chartEl.clientWidth || 600, height: 360,
-    // V20: Candle zoom allowed a little, PRICE NUMBER zoom OFF
-    handleScroll: { mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
-    handleScale: { axisPressedMouseMove: false, mouseWheel: true, pinch: true },
-    timeScale: { timeVisible: true, secondsVisible: false, rightOffset: 4, barSpacing: 8, minBarSpacing: 7, maxBarSpacing: 9, lockVisibleTimeRangeOnResize: false },
-    crosshair: { mode: 1 },
-    rightPriceScale: { autoScale: true, entireText: true, scaleMargins: { top: 0.08, bottom: 0.08 } }
+  }
+
+  // ============================================================
+  // TICK - MT5 style: update last candle every 500ms
+  // BUG FIX: Before, tick used saved candles and never updated.
+  // Now it uses REAL price from backend every time.
+  // ============================================================
+  function tick() {
+    if (!prices[cur] || !series) return;
+
+    let price = prices[cur];
+    let d = dec(cur);
+
+    document.getElementById('curPrice').innerText = price.toFixed(d);
+    document.getElementById('buyP').innerText = price.toFixed(d);
+    document.getElementById('sellP').innerText = price.toFixed(d);
+    document.getElementById('livePrice').innerText = 'Price: ' + price.toFixed(d);
+
+    if (lastCandle) {
+      lastCandle.close = price;
+      if (price > lastCandle.high) lastCandle.high = price;
+      if (price < lastCandle.low) lastCandle.low = price;
+      series.update(lastCandle);
+
+      document.getElementById('oO').innerText = lastCandle.open.toFixed(d);
+      document.getElementById('oH').innerText = lastCandle.high.toFixed(d);
+      document.getElementById('oL').innerText = lastCandle.low.toFixed(d);
+      document.getElementById('oC').innerText = lastCandle.close.toFixed(d);
+
+      let ch = (lastCandle.close - lastCandle.open) / lastCandle.open * 100;
+      let el = document.getElementById('oCh');
+      el.innerText = (ch >= 0 ? '+' : '') + ch.toFixed(3) + '%';
+      el.style.color = ch >= 0 ? '#0ecb81' : '#f6465d';
+    }
+
+    ORDER.forEach(s => {
+      let el = document.getElementById('wp-' + s);
+      if (el && prices[s]) el.innerText = prices[s].toFixed(dec(s));
+    });
+
+    let fl = 0;
+    openLocal.forEach(t => {
+      let p = prices[t.symbol] || t.openPrice;
+      t.profit = calcProfit(t.symbol, t.type, t.lot, t.openPrice, p);
+      fl += t.profit;
+      let el = document.getElementById('prof-' + t._id);
+      if (el) {
+        el.innerText = fp(t.profit);
+        el.style.color = t.profit >= 0 ? '#0ecb81' : '#f6465d';
+      }
+      let ne = document.getElementById('now-' + t._id);
+      if (ne) ne.innerText = p.toFixed(dec(t.symbol));
+    });
+
+    document.getElementById('floating').innerText = m2(fl);
+    document.getElementById('floating').style.color = fl >= 0 ? '#0ecb81' : '#f6465d';
+    document.getElementById('equity').innerText = m2(myBalance + fl);
+
+    // Frontend SL/TP backup - if backend misses, frontend closes
+    for (let t of [...openLocal]) {
+      if (String(t._id).startsWith('temp-')) continue;
+      if (closingIds.has(t._id)) continue;
+      let p = prices[t.symbol];
+      if (!p) continue;
+      let hit = null;
+      if (t.type === 'BUY') {
+        if (t.stopLoss && p <= t.stopLoss) hit = 'Stop Loss';
+        if (t.takeProfit && p >= t.takeProfit) hit = 'Take Profit';
+      } else {
+        if (t.stopLoss && p >= t.stopLoss) hit = 'Stop Loss';
+        if (t.takeProfit && p <= t.takeProfit) hit = 'Take Profit';
+      }
+      if (hit) {
+        closingIds.add(t._id);
+        fetch(BASE + `/api/trade/close/${t._id}`, { method: 'POST', headers: headers() })
+          .then(r => r.json())
+          .then(d => {
+            alert(hit + ' Hit! Profit: ' + fp(d.trade?.profit ?? calcProfit(t.symbol, t.type, t.lot, t.openPrice, p)));
+            closingIds.delete(t._id);
+            openLocal = openLocal.filter(x => x._id !== t._id);
+            renderOpen();
+            drawLines();
+            syncFull();
+          })
+          .catch(() => closingIds.delete(t._id));
+      }
+    }
+  }
+  setInterval(tick, 500);
+
+  function getLot() {
+    return parseFloat(document.getElementById('lotSel').value);
+  }
+
+  function setRR(a, b) {
+    document.getElementById('riskD').value = a;
+    document.getElementById('rewD').value = b;
+    updatePreview();
+  }
+
+  function updatePreview() {
+    let risk = parseFloat(document.getElementById('riskD').value);
+    let rew = parseFloat(document.getElementById('rewD').value);
+    let lot = getLot();
+    let price = prices[cur] || 0;
+    if (!price) return;
+
+    if (document.activeElement && ['riskD', 'rewD'].includes(document.activeElement.id)) {
+      let sl = d2p(cur, 'BUY', lot, price, risk, true);
+      let tp = d2p(cur, 'BUY', lot, price, rew, false);
+      if (risk) document.getElementById('slIn').value = sl.toFixed(dec(cur));
+      if (rew) document.getElementById('tpIn').value = tp.toFixed(dec(cur));
+    }
+
+    if (risk || rew) {
+      let slP = parseFloat(document.getElementById('slIn').value);
+      let tpP = parseFloat(document.getElementById('tpIn').value);
+      document.getElementById('preview').innerText =
+        `BUY: Lose $${(risk || 0).toFixed(2)} -> SL ${slP || '-'} | Win $${(rew || 0).toFixed(2)} -> TP ${tpP || '-'}`;
+    }
+  }
+
+  document.addEventListener('input', e => {
+    if (['riskD', 'rewD', 'lotSel'].includes(e.target.id)) {
+      updatePreview();
+    }
+    if (['slIn', 'tpIn'].includes(e.target.id)) {
+      let lot = getLot();
+      let price = prices[cur];
+      if (!price) return;
+      let slP = parseFloat(document.getElementById('slIn').value);
+      let tpP = parseFloat(document.getElementById('tpIn').value);
+      if (slP) document.getElementById('riskD').value = p2d(cur, 'BUY', lot, price, slP).toFixed(2);
+      if (tpP) document.getElementById('rewD').value = p2d(cur, 'BUY', lot, price, tpP).toFixed(2);
+      updatePreview();
+    }
   });
-  candleSeries = chart.addCandlestickSeries({ upColor: '#0ecb81', downColor: '#f6465d', wickUpColor: '#0ecb81', wickDownColor: '#f6465d', priceScaleId: 'right', priceFormat: { type: 'price', precision: 5, minMove: 0.00001 } });
-  candleSeries.priceScale().applyOptions({ autoScale: true, scaleMargins: { top: 0.08, bottom: 0.08 } });
-  chart.timeScale().subscribeVisibleLogicalRangeChange(() => { clampZoom(); });
-  const ro = new ResizeObserver(() => {
-    if (chart && chartEl.clientWidth > 0) { chart.resize(chartEl.clientWidth, 360); clampZoom(); }
+
+  async function openTrade(type) {
+    let lot = getLot();
+    if (lot < 0.0001 || lot > 5) return alert('Lot 0.0001 - 5');
+    if (myBalance < lot * 10) return alert('Not enough balance');
+    let price = prices[cur];
+    if (!price) return alert('Wait for price');
+    let risk = parseFloat(document.getElementById('riskD').value);
+    let rew = parseFloat(document.getElementById('rewD').value);
+    let sl = null;
+    let tp = null;
+
+    if (document.getElementById('slIn').value) {
+      sl = parseFloat(document.getElementById('slIn').value);
+    } else if (risk > 0) {
+      sl = d2p(cur, type, lot, price, risk, true);
+    }
+
+    if (document.getElementById('tpIn').value) {
+      tp = parseFloat(document.getElementById('tpIn').value);
+    } else if (rew > 0) {
+      tp = d2p(cur, type, lot, price, rew, false);
+    }
+
+    if (sl) risk = p2d(cur, type, lot, price, sl);
+    if (tp) rew = p2d(cur, type, lot, price, tp);
+
+    if (sl && ((type === 'BUY' && sl >= price) || (type === 'SELL' && sl <= price))) {
+      return alert('SL wrong side');
+    }
+    if (tp && ((type === 'BUY' && tp <= price) || (type === 'SELL' && tp >= price))) {
+      return alert('TP wrong side');
+    }
+
+    let tid = 'temp-' + Date.now();
+    openLocal.unshift({ _id: tid, symbol: cur, type, lot, openPrice: price, profit: 0, stopLoss: sl, takeProfit: tp });
+    renderOpen();
+    drawLines();
+
+    try {
+      let r = await fetch(BASE + '/api/trade/open', {
+        method: 'POST',
+        headers: headers(),
+        body: JSON.stringify({ symbol: cur, type, lot, stopLoss: sl, takeProfit: tp })
+      });
+      let d = await r.json();
+      if (!r.ok) {
+        openLocal = openLocal.filter(t => t._id !== tid);
+        renderOpen();
+        return alert(d.message);
+      }
+      openLocal = openLocal.filter(t => t._id !== tid);
+      if (d.trade && !openLocal.find(t => String(t._id) === String(d.trade._id))) {
+        openLocal.unshift({
+          _id: d.trade._id,
+          symbol: d.trade.symbol,
+          type: d.trade.type,
+          lot: d.trade.lot,
+          openPrice: d.trade.openPrice,
+          profit: 0,
+          stopLoss: d.trade.stopLoss,
+          takeProfit: d.trade.takeProfit
+        });
+      }
+      renderOpen();
+      drawLines();
+      document.getElementById('msg').innerText = `Trade Executed! ${type} ${cur} - Lose $${(risk || 0).toFixed(2)} / Win $${(rew || 0).toFixed(2)}`;
+      syncFull();
+    } catch (e) {
+      openLocal = openLocal.filter(t => t._id !== tid);
+      renderOpen();
+    }
+  }
+
+  async function closeTrade(id) {
+    if (closingIds.has(id)) return;
+    closingIds.add(id);
+    try {
+      let r = await fetch(BASE + `/api/trade/close/${id}`, { method: 'POST', headers: headers() });
+      let d = await r.json();
+      if (!r.ok) {
+        closingIds.delete(id);
+        return alert(d.message);
+      }
+      document.getElementById('msg').innerText = `Closed! Profit: ${fp(d.trade?.profit || 0)} - Added to Balance`;
+      openLocal = openLocal.filter(x => String(x._id) !== String(id));
+      renderOpen();
+      drawLines();
+      syncFull();
+    } catch (e) {
+      syncFull();
+    } finally {
+      closingIds.delete(id);
+    }
+  }
+
+  function openEdit(id) {
+    let t = openLocal.find(x => String(x._id) === String(id));
+    if (!t || String(id).startsWith('temp-')) return;
+    editId = id;
+    document.getElementById('editInfo').innerText = `${t.symbol} ${t.type} ${t.lot} lot - Now ${(prices[t.symbol] || t.openPrice).toFixed(dec(t.symbol))}`;
+    document.getElementById('eRisk').value = t.stopLoss ? p2d(t.symbol, t.type, t.lot, t.openPrice, t.stopLoss).toFixed(2) : '';
+    document.getElementById('eRew').value = t.takeProfit ? p2d(t.symbol, t.type, t.lot, t.openPrice, t.takeProfit).toFixed(2) : '';
+    document.getElementById('eSL').value = t.stopLoss || '';
+    document.getElementById('eTP').value = t.takeProfit || '';
+    document.getElementById('editModal').style.display = 'flex';
+  }
+
+  function hideEdit() {
+    document.getElementById('editModal').style.display = 'none';
+    editId = null;
+  }
+
+  document.addEventListener('input', e => {
+    if (e.target.id === 'eRisk' || e.target.id === 'eRew') {
+      let t = openLocal.find(x => String(x._id) === String(editId));
+      if (!t) return;
+      let risk = parseFloat(document.getElementById('eRisk').value);
+      let rew = parseFloat(document.getElementById('eRew').value);
+      let price = prices[t.symbol] || t.openPrice;
+      if (risk) document.getElementById('eSL').value = d2p(t.symbol, t.type, t.lot, price, risk, true).toFixed(dec(t.symbol));
+      if (rew) document.getElementById('eTP').value = d2p(t.symbol, t.type, t.lot, price, rew, false).toFixed(dec(t.symbol));
+      document.getElementById('ePrev').innerText = `Lose $${risk || 0} / Win $${rew || 0}`;
+    }
   });
-  ro.observe(chartEl);
-}
-async function loadCandles(symbol) {
-  if (!candleSeries) return;
-  const myLoadId = ++candleLoadId;
-  try {
-    document.getElementById('candleSource').innerText = 'Loading ' + (SYMBOL_NAMES[symbol] || symbol) + ' chart...';
-    const res = await fetch(BASE +`/api/candles/${symbol}?timeframe=${currentTimeframe}&t=${Date.now()}`);
-    const data = await res.json();
-    if (myLoadId !== candleLoadId || symbol !== currentSymbol) return;
-    const clean = data.sort((a,b) => a.time - b.time).filter((c,i,arr) => i===0 || c.time !== arr[i-1].time);
-    const avg = clean.length ? clean[clean.length-1].close : 0;
-    const expected = localPrices[symbol] || avg;
-    if (clean.length && expected && Math.abs(avg - expected) / expected > 0.5) {
-      document.getElementById('candleSource').innerText = 'Reloading ' + symbol;
-      setTimeout(() => loadCandles(symbol), 300);
+
+  async function saveEdit() {
+    if (!editId) return;
+    let sl = document.getElementById('eSL').value;
+    let tp = document.getElementById('eTP').value;
+    let id = editId;
+    hideEdit();
+    let r = await fetch(BASE + `/api/trade/update/${id}`, {
+      method: 'PUT',
+      headers: headers(),
+      body: JSON.stringify({
+        stopLoss: sl === '' ? null : parseFloat(sl),
+        takeProfit: tp === '' ? null : parseFloat(tp)
+      })
+    });
+    let d = await r.json();
+    if (!r.ok) return alert(d.message);
+    alert('TP/SL Updated!');
+    syncFull();
+  }
+
+  function showDeposit() {
+    document.getElementById('depositModal').style.display = 'flex';
+  }
+
+  function hideDeposit() {
+    document.getElementById('depositModal').style.display = 'none';
+  }
+
+  async function doDepositCustom() {
+    let a = parseFloat(document.getElementById('depAmt').value);
+    if (!a) return alert('Min $5');
+    let r = await fetch(BASE + '/api/deposit', {
+      method: 'POST',
+      headers: headers(),
+      body: JSON.stringify({ amount: a })
+    });
+    let d = await r.json();
+    alert(d.message);
+    hideDeposit();
+    syncFull();
+  }
+
+  function showWithdraw() {
+    document.getElementById('withdrawModal').style.display = 'flex';
+  }
+
+  function hideWithdraw() {
+    document.getElementById('withdrawModal').style.display = 'none';
+  }
+
+  async function doWithdrawCustom() {
+    let a = parseFloat(document.getElementById('wdAmt').value);
+    if (!a) return;
+    let r = await fetch(BASE + '/api/withdraw', {
+      method: 'POST',
+      headers: headers(),
+      body: JSON.stringify({ amount: a })
+    });
+    let d = await r.json();
+    alert(d.message);
+    hideWithdraw();
+    syncFull();
+  }
+
+  async function syncFull() {
+    if (!token) return;
+    try {
+      let r = await fetch(BASE + '/api/dashboard', { headers: authHeaders() });
+      let d = await r.json();
+      if (d.prices) {
+        prices = {};
+        for (let k in d.prices) {
+          prices[k] = parseFloat(d.prices[k].toFixed(dec(k)));
+        }
+        myBalance = d.balance;
+        isAdmin = d.isAdmin;
+
+        let seen = new Set();
+        openLocal = [];
+        d.openTrades.forEach(t => {
+          let id = String(t._id);
+          if (seen.has(id)) return;
+          seen.add(id);
+          openLocal.push({
+            _id: t._id,
+            symbol: t.symbol,
+            type: t.type,
+            lot: t.lot,
+            openPrice: t.openPrice,
+            profit: t.profit,
+            stopLoss: t.stopLoss,
+            takeProfit: t.takeProfit
+          });
+        });
+
+        document.getElementById('balance').innerText = m2(d.balance);
+        renderOpen();
+        drawLines();
+
+        document.getElementById('history').innerHTML = !d.history.length
+          ? '<p style="color:#8b98a9">No history</p>'
+          : d.history.map(t => `
+            <div class="trow" style="cursor:default">
+              <b>${t.symbol} ${t.type} ${t.lot} lot</b>
+              <span>${Number(t.openPrice).toFixed(dec(t.symbol))} → ${Number(t.closePrice).toFixed(dec(t.symbol))}</span>
+              <b style="color:${t.profit >= 0 ? '#0ecb81' : '#f6465d'}">${fp(t.profit)}</b>
+            </div>
+          `).join('');
+
+        let dr = await fetch(BASE + '/api/history/daily', { headers: authHeaders() });
+        let dd = await dr.json();
+        if (!dd.message) {
+          document.getElementById('todayPnL').innerText = m2(dd.todayProfit);
+        }
+      }
+    } catch (e) {}
+  }
+
+  async function syncLite() {
+    if (!token || document.hidden) return;
+    try {
+      let r = await fetch(BASE + '/api/sync-lite', { headers: authHeaders() });
+      let d = await r.json();
+      if (d.p) {
+        for (let k in d.p) {
+          prices[k] = parseFloat(d.p[k].toFixed(dec(k)));
+        }
+        myBalance = d.b;
+        lastSyncAt = Date.now();
+        document.getElementById('balance').innerText = m2(d.b);
+
+        let seen = new Set();
+        let nt = [];
+        d.o.forEach(t => {
+          let id = String(t._id);
+          if (seen.has(id)) return;
+          seen.add(id);
+          nt.push({
+            _id: t._id,
+            symbol: t.s,
+            type: t.t,
+            lot: t.l,
+            openPrice: t.o,
+            profit: t.p,
+            stopLoss: t.sl,
+            takeProfit: t.tp
+          });
+        });
+
+        let oldIds = openLocal.filter(x => !String(x._id).startsWith('temp-')).map(x => String(x._id)).sort().join(',');
+        let newIds = nt.map(x => String(x._id)).sort().join(',');
+        if (oldIds !== newIds) {
+          openLocal = nt;
+          renderOpen();
+          drawLines();
+          syncFull();
+        } else {
+          openLocal = nt;
+        }
+
+        // If backend rolled to a new candle bucket, reload candles
+        let now = Math.floor(Date.now() / 1000);
+        let tfSec = { '1m': 60, '5m': 300, '15m': 900, '30m': 1800, '1h': 3600, '4h': 14400, '1d': 86400 }[tf];
+        if (lastCandle && Math.floor(now / tfSec) * tfSec > lastCandle.time) {
+          loadCandles(cur);
+        }
+      }
+    } catch (e) {}
+  }
+
+  function renderOpen() {
+    let div = document.getElementById('openTrades');
+    let seen = new Set();
+    let uniq = [];
+    openLocal.forEach(t => {
+      let id = String(t._id);
+      if (seen.has(id)) return;
+      seen.add(id);
+      uniq.push(t);
+    });
+    openLocal = uniq;
+
+    if (!openLocal.length) {
+      div.innerHTML = '<p style="color:#8b98a9">No open trades yet.</p>';
       return;
     }
-    candleCount = clean.length;
-    candleSeries.setData(clean);
-    if (clean.length) {
-      lastCandle = { ...clean[clean.length - 1] };
-      lastCandleTime = lastCandle.time;
-      localPrices[symbol] = clean[clean.length - 1].close;
-      document.getElementById('currentPrice').innerText = clean[clean.length - 1].close.toFixed(getDecimals(symbol));
-      document.getElementById('chartSymbolLabel').innerText = SYMBOL_NAMES[symbol] + ' - ' + currentTimeframe;
-      document.getElementById('candleSource').innerText = 'Showing ' + (SYMBOL_NAMES[symbol] || symbol) + ' - ' + clean.length + ' candles';
-      chart.timeScale().fitContent();
-      // Force exactly 40 visible after load
-      setTimeout(() => {
-        try {
-          const total = clean.length;
-          chart.timeScale().setVisibleLogicalRange({ from: total - 40, to: total });
-        } catch(e) {}
-      }, 100);
-    }
-  } catch(e) { console.log('candles failed', e); }
-}
-async function selectSymbol(sym) {
-  if (!sym) return;
-  currentSymbol = sym;
-  candleLoadId++;
-  document.getElementById('currentSymbol').innerText = SYMBOL_NAMES[sym] || sym;
-  document.getElementById('chartSymbolLabel').innerText = SYMBOL_NAMES[sym] || sym;
-  document.querySelectorAll('.watch-item').forEach(el => {
-    el.classList.toggle('active', el.dataset.sym === sym);
-  });
-  lastCandle = null; lastCandleTime = 0;
-  if (candleSeries) candleSeries.setData([]);
-  await loadCandles(sym);
-  updatePipInfo();
-  updateWatchlistPrices();
-}
-function buildWatchlist() {
-  const div = document.getElementById('watchlist');
-  if (!div || watchlistBuilt) return;
-  watchlistBuilt = true;
-  div.innerHTML = '';
-  SYMBOL_ORDER.forEach(sym => {
-    const item = document.createElement('div');
-    item.className = 'watch-item' + (sym === currentSymbol ? ' active' : '');
-    item.dataset.sym = sym;
-    item.innerHTML = `<div><b>${SYMBOL_NAMES[sym]}</b><small>${sym}</small></div><div class="watch-price" id="wp-${sym}">--</div>`;
-    item.addEventListener('click', () => selectSymbol(sym));
-    div.appendChild(item);
-  });
-}
-function updateWatchlistPrices() {
-  SYMBOL_ORDER.forEach(sym => {
-    const el = document.getElementById('wp-' + sym);
-    if (el && localPrices[sym]) el.innerText = localPrices[sym].toFixed(getDecimals(sym));
-  });
-}
-function updatePipInfo() {
-  const lot = getLot();
-  document.getElementById('pipValueInfo').innerText = `${lot} lot = $${(lot * 10).toFixed(4)} / pip`;
-}
-function getLot() {
-  const custom = document.getElementById('customLot').value;
-  if (custom && parseFloat(custom) >= 0.0001) return parseFloat(custom);
-  return parseFloat(document.getElementById('lotSelect').value);
-}
-document.addEventListener('change', (e) => { if (e.target.id === 'lotSelect' || e.target.id === 'customLot') updatePipInfo(); });
-function showDeposit() { document.getElementById('depositModal').style.display = 'flex'; }
-function hideDeposit() { document.getElementById('depositModal').style.display = 'none'; }
-async function doDeposit(amount) {
-  const res = await fetch(BASE +'/api/deposit', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token }, body: JSON.stringify({ amount }) });
-  const data = await res.json(); alert(data.message || 'Done'); hideDeposit(); syncFull();
-}
-function doDepositCustom() { const amt = parseFloat(document.getElementById('depositAmount').value); if (!amt) return alert('Enter amount'); doDeposit(amt); }
-function showWithdraw() {
-  document.getElementById('withdrawBalance').innerText = fmtMoney2(myBalance);
-  document.getElementById('withdrawModal').style.display = 'flex';
-}
-function hideWithdraw() { document.getElementById('withdrawModal').style.display = 'none'; }
-async function doWithdraw(amount) {
-  const amtToSend = amount === 'ALL' ? 'ALL' : amount;
-  if (amount !== 'ALL' && (!amount || amount <= 0)) return alert('Enter amount');
-  if (amount !== 'ALL' && amount > myBalance) return alert(`You only have ${fmtMoney2(myBalance)}`);
-  if (!confirm(`Withdraw ${amount === 'ALL' ? 'ALL ' + fmtMoney2(myBalance) : '$' + amount}?`)) return;
-  const res = await fetch(BASE +'/api/withdraw', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token }, body: JSON.stringify({ amount: amtToSend }) });
-  const data = await res.json();
-  alert(data.message || 'Done');
-  hideWithdraw(); syncFull();
-}
-function doWithdrawCustom() { const amt = parseFloat(document.getElementById('withdrawAmount').value); if (!amt) return alert('Enter amount'); doWithdraw(amt); }
-async function loadDailyHistory() {
-  if (!token) return;
-  try {
-    const res = await fetch(BASE + '/api/history/daily', { headers: { 'Authorization': 'Bearer ' + token } });
-    const d = await res.json();
-    if (d.message) return;
-    const todayEl = document.getElementById('todayPnL');
-    todayEl.innerText = fmtMoney2(d.todayProfit);
-    todayEl.style.color = d.todayProfit >= 0 ? '#0ecb81' : '#f6465d';
-    const dailyToday = document.getElementById('dailyToday');
-    dailyToday.innerText = fmtMoney2(d.todayProfit);
-    dailyToday.style.color = d.todayProfit >= 0 ? '#0ecb81' : '#f6465d';
-    document.getElementById('dailyTodaySub').innerText = `${d.todayTrades} trades - ${d.todayWins}W / ${d.todayLosses}L ${d.todayProfit >= 0 ? 'Winning' : d.todayTrades ? 'Losing' : ''}`;
-    const dailyTotal = document.getElementById('dailyTotal');
-    dailyTotal.innerText = fmtMoney2(d.totalProfit);
-    dailyTotal.style.color = d.totalProfit >= 0 ? '#0ecb81' : '#f6465d';
-    document.getElementById('dailyTotalSub').innerText = `${d.totalTrades} trades all time`;
-    document.getElementById('dailyWinRate').innerText = d.winRate + '%';
-    document.getElementById('dailyWinRate').style.color = d.winRate >= 50 ? '#0ecb81' : '#f6465d';
-    document.getElementById('dailyWinRateSub').innerText = `${d.totalWins} wins / ${d.totalLosses} losses`;
-    const div = document.getElementById('dailyList');
-    if (!d.days.length) { div.innerHTML = '<p style="color:var(--muted)">No closed trades yet. Close a trade to see daily history.</p>'; return; }
-    div.innerHTML = d.days.map(day => {
-      const isProfit = day.profit >= 0;
-      const color = isProfit ? '#0ecb81' : '#f6465d';
-      return `<div class="daily-row"><div><b>${day.label}</b><br><small style="color:var(--muted)">${day.date} - ${day.trades} trades - ${day.wins}W / ${day.losses}L - Win ${day.winRate}%</small></div><b style="color:${color}">${isProfit ? '+' : ''}${fmtMoney2(day.profit)}</b></div>`;
+
+    div.innerHTML = openLocal.map(t => {
+      let curP = prices[t.symbol] || t.openPrice;
+      let sl = t.stopLoss
+        ? `SL: ${t.stopLoss} (Lose $${p2d(t.symbol, t.type, t.lot, t.openPrice, t.stopLoss).toFixed(2)})`
+        : 'SL: -';
+      let tp = t.takeProfit
+        ? `TP: ${t.takeProfit} (Win $${p2d(t.symbol, t.type, t.lot, t.openPrice, t.takeProfit).toFixed(2)})`
+        : 'TP: -';
+      return `
+        <div class="trow" onclick="openEdit('${t._id}')">
+          <div>
+            <b>${t.symbol} ${t.type} ${t.lot} lot</b><br>
+            <span class="badge">${sl}</span>
+            <span class="badge">${tp}</span>
+          </div>
+          <span>Open: ${t.openPrice} → Now: <span id="now-${t._id}">${curP.toFixed(dec(t.symbol))}</span></span>
+          <span>Profit: <span id="prof-${t._id}">${fp(t.profit || 0)}</span></span>
+          <button onclick="event.stopPropagation(); closeTrade('${t._id}')">Close</button>
+        </div>
+      `;
     }).join('');
-  } catch(e) {}
-}
-async function openTrade(type) {
-  const lot = getLot();
-  if (lot < 0.0001 || lot > 5) return alert('Lot must be 0.0001 to 5.00');
-  const sl = document.getElementById('slInput').value ? parseFloat(document.getElementById('slInput').value) : null;
-  const tp = document.getElementById('tpInput').value ? parseFloat(document.getElementById('tpInput').value) : null;
-  const priceNow = localPrices[currentSymbol] || parseFloat(document.getElementById('currentPrice').innerText);
-  const tempId = 'temp-' + Date.now();
-  const tempTrade = { _id: tempId, symbol: currentSymbol, type, lot, openPrice: priceNow, profit: 0, stopLoss: sl, takeProfit: tp, pending: true };
-  openTradesLocal.unshift(tempTrade);
-  renderOpenTrades(openTradesLocal);
-  document.getElementById('tradeMsg').innerText = `Executing ${type} ${currentSymbol} ${lot} lot @ ${priceNow}...`;
-  document.getElementById('buyBtn').disabled = true; document.getElementById('sellBtn').disabled = true;
-  try {
-    const res = await fetch(BASE +'/api/trade/open', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token }, body: JSON.stringify({ symbol: currentSymbol, type, lot, stopLoss: sl, takeProfit: tp }) });
-    const data = await res.json();
-    if (!res.ok) {
-      openTradesLocal = openTradesLocal.filter(t => t._id !== tempId);
-      renderOpenTrades(openTradesLocal);
-      document.getElementById('tradeMsg').innerText = data.message;
-      alert(data.message);
-    } else {
-      document.getElementById('tradeMsg').innerText = 'Trade Executed!';
-      openTradesLocal = openTradesLocal.filter(t => t._id !== tempId);
-      syncFull();
-    }
-  } catch(e) {
-    openTradesLocal = openTradesLocal.filter(t => t._id !== tempId);
-    renderOpenTrades(openTradesLocal);
-    document.getElementById('tradeMsg').innerText = 'Failed - check server';
   }
-  document.getElementById('buyBtn').disabled = false; document.getElementById('sellBtn').disabled = false;
-}
-async function closeTrade(id) {
-  openTradesLocal = openTradesLocal.filter(t => t._id !== id);
-  renderOpenTrades(openTradesLocal);
-  document.getElementById('tradeMsg').innerText = 'Closing...';
-  try {
-    const res = await fetch(BASE +`/api/trade/close/${id}`, { method: 'POST', headers: { 'Authorization': 'Bearer ' + token } });
-    const data = await res.json();
-    if (!res.ok) { alert(data.message); syncFull(); return; }
-    document.getElementById('tradeMsg').innerText = `Closed! Profit: ${fmtProfit(data.trade?.profit || 0, 0.0001)}`;
-    syncFull();
-  } catch(e) { syncFull(); }
-}
-function openEditTrade(id) {
-  const t = openTradesLocal.find(x => x._id === id);
-  if (!t || String(id).startsWith('temp-')) return;
-  editingTradeId = id;
-  document.getElementById('editTradeInfo').innerText = `${t.symbol} ${t.type} ${t.lot} lot - Current Price: ${(localPrices[t.symbol]||t.openPrice).toFixed(getDecimals(t.symbol))}`;
-  document.getElementById('editSymbol').value = t.symbol + ' ' + t.type;
-  document.getElementById('editLot').value = t.lot + ' lot (locked)';
-  document.getElementById('editOpenPrice').value = t.openPrice + ' (locked)';
-  document.getElementById('editSL').value = t.stopLoss || '';
-  document.getElementById('editTP').value = t.takeProfit || '';
-  document.getElementById('editTradeModal').style.display = 'flex';
-}
-function hideEditTrade() { document.getElementById('editTradeModal').style.display = 'none'; editingTradeId = null; }
-async function saveEditTrade() {
-  if (!editingTradeId) return;
-  const slVal = document.getElementById('editSL').value;
-  const tpVal = document.getElementById('editTP').value;
-  const t = openTradesLocal.find(x => x._id === editingTradeId);
-  if (t) { t.stopLoss = slVal === '' ? null : parseFloat(slVal); t.takeProfit = tpVal === '' ? null : parseFloat(tpVal); renderOpenTrades(openTradesLocal); }
-  hideEditTrade();
-  const res = await fetch(BASE +`/api/trade/update/${editingTradeId}`, { method: 'PUT', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token }, body: JSON.stringify({ stopLoss: slVal === '' ? null : parseFloat(slVal), takeProfit: tpVal === '' ? null : parseFloat(tpVal) }) });
-  const data = await res.json();
-  if (!res.ok) return alert(data.message);
-  alert('TP/SL Updated!');
-  syncFull();
-}
-async function loadLeaderboard() {
-  const res = await fetch(BASE +'/api/leaderboard', { headers: { 'Authorization': 'Bearer ' + token } });
-  const list = await res.json();
-  const div = document.getElementById('leaderboardList');
-  if (!list.length) { div.innerHTML = '<p>No traders yet. Be the first!</p>'; return; }
-  div.innerHTML = list.map(u => `
-    <div class="leader-row">
-      <div style="width:36px; height:36px; border-radius:50%; background:#1a2029; display:flex; align-items:center; justify-content:center; font-weight:800">${u.rank}</div>
-      <div style="flex:1"><b>${u.badge} ${u.name}</b><br><small style="color:var(--muted)">Balance: ${fmtMoney2(u.balance)}</small></div>
-      <b style="color:${u.totalProfit >= 0 ? '#0ecb81' : '#f6465d'}">${fmtMoney2(u.totalProfit)}</b>
-    </div>
-  `).join('');
-}
-async function loadAdmin() {
-  const res = await fetch(BASE +'/api/admin/users', { headers: { 'Authorization': 'Bearer ' + token } });
-  const data = await res.json();
-  if (data.message) { document.getElementById('adminUserList').innerHTML = data.message; return; }
-  document.getElementById('adminUsers').innerText = data.totalUsers;
-  document.getElementById('adminTrades').innerText = data.totalTrades;
-  document.getElementById('adminBalance').innerText = fmtMoney2(data.totalBalance);
-  document.getElementById('adminUserList').innerHTML = data.users.map(u => `
-    <div style="display:flex; justify-content:space-between; align-items:center; background:#0d1117; border:1px solid var(--border); padding:12px; border-radius:10px; margin-bottom:8px; flex-wrap:wrap; gap:8px">
-      <div><b>${u.name}</b> ${u.isAdmin ? 'ADMIN' : ''}<br><small style="color:var(--muted)">${u.email} - Balance: ${fmtMoney2(u.balance)} - Profit: ${fmtMoney2(u.totalProfit)}</small></div>
-      <div style="display:flex; gap:6px">
-        <button class="btn btn-green" onclick="giveBonus('${u._id}','${u.name}')">+ Bonus $10</button>
-        <button class="btn btn-red" onclick="deleteUser('${u._id}')">Delete</button>
-      </div>
-    </div>
-  `).join('');
-}
-async function deleteUser(id) {
-  if (!confirm('Delete this user?')) return;
-  await fetch(BASE +`/api/admin/user/${id}`, { method: 'DELETE', headers: { 'Authorization': 'Bearer ' + token } });
-  loadAdmin();
-}
-async function giveBonus(id, name) {
-  const amt = prompt(`How much bonus for ${name}?`, '10');
-  if (!amt) return;
-  await fetch(BASE +'/api/admin/bonus', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token }, body: JSON.stringify({ userId: id, amount: parseFloat(amt) }) });
-  alert('Bonus given!'); loadAdmin();
-}
-let isSyncing = false;
-async function syncFull() {
-  if (!token || isSyncing) return;
-  isSyncing = true;
-  try {
-    const res = await fetch(BASE + '/api/dashboard', { headers: { 'Authorization': 'Bearer ' + token } });
-    const d = await res.json();
-    if (!d.prices) { isSyncing = false; return; }
-    localPrices = {};
-    for (let k in d.prices) localPrices[k] = parseFloat(d.prices[k].toFixed(getDecimals(k)));
-    prices = d.prices;
-    myBalance = d.balance;
-    openTradesLocal = d.openTrades.map(t => ({ _id: t._id, symbol: t.symbol, type: t.type, lot: t.lot, openPrice: t.openPrice, profit: t.profit, stopLoss: t.stopLoss, takeProfit: t.takeProfit }));
-    document.getElementById('balance').innerText = fmtMoney2(d.balance);
-    isAdmin = d.isAdmin;
-    updateNavVisibility();
-    renderOpenTrades(openTradesLocal);
-    updateWatchlistPrices();
-    const histDiv = document.getElementById('history');
-    histDiv.innerHTML = !d.history.length ? '<p style="color:var(--muted)">No history yet</p>' : d.history.map(t => `
-      <div class="trade-row" style="cursor:default"><b>${t.symbol} ${t.type} ${t.lot} lot</b><span>Open: ${t.openPrice} → Close: ${t.closePrice}</span><span style="color:${t.profit >= 0 ? '#0ecb81' : '#f6465d'}">${fmtProfit(t.profit, t.lot)}</span></div>
-    `).join('');
-    loadDailyHistory();
-  } catch(e) {}
-  isSyncing = false;
-}
-async function syncLite() {
-  if (!token || isSyncing || document.hidden) return;
-  isSyncing = true;
-  try {
-    const res = await fetch(BASE + '/api/sync-lite', { headers: { 'Authorization': 'Bearer ' + token } });
-    const d = await res.json();
-    if (!d.p) { isSyncing = false; return; }
-    for (let k in d.p) {
-      if (localPrices[k]) localPrices[k] = parseFloat(((localPrices[k] * 0.7) + (d.p[k] * 0.3)).toFixed(getDecimals(k)));
-      else localPrices[k] = d.p[k];
-    }
-    prices = d.p;
-    myBalance = d.b;
-    const newTrades = d.o.map(t => ({ _id: t._id, symbol: t.s, type: t.t, lot: t.l, openPrice: t.o, profit: t.p, stopLoss: t.sl, takeProfit: t.tp }));
-    if (newTrades.length !== openTradesLocal.length) {
-      openTradesLocal = newTrades;
-      renderOpenTrades(openTradesLocal);
-      syncFull();
-    } else {
-      openTradesLocal = newTrades;
-    }
-    document.getElementById('balance').innerText = fmtMoney2(d.b);
-    isAdmin = d.a;
-    updateNavVisibility();
-  } catch(e) {}
-  isSyncing = false;
-}
-function renderOpenTrades(list) {
-  const openDiv = document.getElementById('openTrades');
-  if (!list.length) { openDiv.innerHTML = '<p style="color:var(--muted)">No open trades yet. Open your first trade!</p>'; return; }
-  openDiv.innerHTML = list.map(t => {
-    const cur = localPrices[t.symbol] || t.openPrice;
-    const slTxt = t.stopLoss ? `SL: ${t.stopLoss}` : 'SL: -';
-    const tpTxt = t.takeProfit ? `TP: ${t.takeProfit}` : 'TP: -';
-    const pendingTxt = t.pending ? ' Executing...' : '';
-    return `<div class="trade-row ${t.pending ? 'pending' : ''}" onclick="openEditTrade('${t._id}')" title="Click to edit SL/TP"><div><b>${t.symbol} ${t.type} ${t.lot} lot${pendingTxt}</b><br><span class="badge">${slTxt}</span> <span class="badge">${tpTxt}</span><br><small style="color:var(--yellow)">Click to edit SL/TP</small></div><span>Open: ${t.openPrice} → Now: <span id="now-${t._id}">${cur.toFixed(getDecimals(t.symbol))}</span></span><span style="color:${(t.profit||0) >= 0 ? '#0ecb81' : '#f6465d'}">Profit: <span id="profit-${t._id}">${fmtProfit(t.profit||0, t.lot)}</span></span><button onclick="event.stopPropagation(); closeTrade('${t._id}')">Close</button></div>`;
-  }).join('');
-}
-if (token) showMain();
+
+  if (token) {
+    showMain();
+  }
 </script>
 </body>
 </html>
