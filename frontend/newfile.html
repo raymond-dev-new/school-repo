@@ -1,423 +1,67 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Web Broker - MT5 Live</title>
+  <title>Web Broker - Real Candles</title>
   <script src="https://unpkg.com/lightweight-charts@4.1.0/dist/lightweight-charts.standalone.production.js"></script>
   <style>
-    * {
-      box-sizing: border-box;
-      font-family: Inter, Arial, sans-serif;
-    }
-
-    body {
-      margin: 0;
-      background: #0b0e11;
-      color: #e6edf3;
-    }
-
-    .header {
-      min-height: 72px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 12px 16px;
-      border-bottom: 1px solid #232b36;
-      flex-wrap: wrap;
-      gap: 12px;
-      position: sticky;
-      top: 0;
-      background: #0b0e11;
-      z-index: 20;
-    }
-
-    .logo {
-      font-size: 22px;
-      font-weight: 800;
-      display: flex;
-      gap: 8px;
-      align-items: center;
-    }
-
-    .logo-mark {
-      width: 36px;
-      height: 36px;
-      border-radius: 8px;
-      background: #f0b90b;
-      color: #000;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-
-    .bal {
-      background: #1a2029;
-      border: 1px solid #232b36;
-      padding: 14px 22px;
-      border-radius: 16px;
-      display: flex;
-      gap: 28px;
-      flex-wrap: wrap;
-    }
-
-    .bal span {
-      display: flex;
-      flex-direction: column;
-      min-width: 95px;
-    }
-
-    .bal small {
-      font-size: 13px;
-      color: #8b98a9;
-      text-transform: uppercase;
-      font-weight: 700;
-    }
-
-    .bal b {
-      font-size: 26px;
-    }
-
-    .btn {
-      border: none;
-      padding: 12px 18px;
-      border-radius: 10px;
-      cursor: pointer;
-      font-weight: 700;
-    }
-
-    .btn-yellow {
-      background: #f0b90b;
-      color: #000;
-    }
-
-    .btn-ghost {
-      background: #1a2029;
-      color: #fff;
-      border: 1px solid #232b36;
-    }
-
-    .btn-green {
-      background: #0ecb81;
-      color: #fff;
-    }
-
-    .btn-red {
-      background: #f6465d;
-      color: #fff;
-    }
-
-    .layout {
-      display: flex;
-      height: calc(100vh - 72px);
-      overflow: hidden;
-    }
-
-    .watch {
-      width: 260px;
-      background: #151a22;
-      border-right: 1px solid #232b36;
-      overflow-y: auto;
-    }
-
-    .witem {
-      display: flex;
-      justify-content: space-between;
-      padding: 13px 14px;
-      cursor: pointer;
-      border-left: 3px solid transparent;
-    }
-
-    .witem.active {
-      background: #1a2029;
-      border-left-color: #f0b90b;
-    }
-
-    .main {
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-      min-width: 0;
-      overflow: hidden;
-    }
-
-    .chead {
-      padding: 12px 16px 0;
-      display: flex;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 10px;
-    }
-
-    .tf {
-      display: flex;
-      gap: 4px;
-      background: #151a22;
-      border: 1px solid #232b36;
-      border-radius: 8px;
-      padding: 3px;
-    }
-
-    .tf button {
-      background: transparent;
-      color: #8b98a9;
-      border: none;
-      padding: 7px 12px;
-      border-radius: 6px;
-      cursor: pointer;
-    }
-
-    .tf button.active {
-      background: #fff;
-      color: #000;
-    }
-
-    .chartbox {
-      margin: 12px 16px;
-      background: #151a22;
-      border: 1px solid #232b36;
-      border-radius: 12px;
-      padding: 12px;
-    }
-
-    #chart {
-      width: 100% !important;
-      height: 520px !important;
-    }
-
-    .bottom {
-      flex: 1;
-      margin: 0 16px 12px;
-      background: #151a22;
-      border: 1px solid #232b36;
-      border-radius: 12px;
-      overflow: hidden;
-      display: flex;
-      flex-direction: column;
-    }
-
-    .btabs {
-      display: flex;
-      border-bottom: 1px solid #232b36;
-    }
-
-    .btab {
-      background: transparent;
-      color: #8b98a9;
-      border: none;
-      padding: 12px 16px;
-      cursor: pointer;
-    }
-
-    .btab.active {
-      color: #fff;
-      border-bottom: 2px solid #f0b90b;
-    }
-
-    .bcontent {
-      flex: 1;
-      overflow-y: auto;
-      padding: 12px;
-    }
-
-    .trow {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 12px;
-      background: #0b0e11;
-      border: 1px solid #232b36;
-      border-radius: 10px;
-      margin-bottom: 8px;
-      flex-wrap: wrap;
-      gap: 8px;
-      cursor: pointer;
-    }
-
-    .trow button {
-      background: #f6465d;
-      color: #fff;
-      border: none;
-      padding: 8px 14px;
-      border-radius: 8px;
-      cursor: pointer;
-    }
-
-    .panel {
-      width: 320px;
-      background: #151a22;
-      border-left: 1px solid #232b36;
-      padding: 16px;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-      overflow-y: auto;
-    }
-
-    .field label {
-      font-size: 12px;
-      color: #8b98a9;
-      display: block;
-      margin-bottom: 6px;
-    }
-
-    .field select,
-    .field input {
-      width: 100%;
-      padding: 11px;
-      border-radius: 10px;
-      border: 1px solid #232b36;
-      background: #0b0e11;
-      color: #fff;
-    }
-
-    .row2 {
-      display: flex;
-      gap: 8px;
-    }
-
-    .row2 .field {
-      flex: 1;
-    }
-
-    .bs {
-      display: flex;
-      gap: 8px;
-    }
-
-    .buy {
-      flex: 1;
-      background: #0ecb81;
-      color: #fff;
-      border: none;
-      padding: 16px;
-      border-radius: 10px;
-      font-weight: 800;
-      cursor: pointer;
-    }
-
-    .sell {
-      flex: 1;
-      background: #f6465d;
-      color: #fff;
-      border: none;
-      padding: 16px;
-      border-radius: 10px;
-      font-weight: 800;
-      cursor: pointer;
-    }
-
-    .modal {
-      position: fixed;
-      inset: 0;
-      background: rgba(0, 0, 0, 0.7);
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      z-index: 100;
-      padding: 16px;
-    }
-
-    .mcard {
-      background: #151a22;
-      border: 1px solid #232b36;
-      padding: 22px;
-      border-radius: 16px;
-      width: 100%;
-      max-width: 440px;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
-
-    .mcard input {
-      padding: 12px;
-      background: #0b0e11;
-      color: #fff;
-      border: 1px solid #232b36;
-      border-radius: 10px;
-      width: 100%;
-    }
-
-    .badge {
-      font-size: 11px;
-      background: #1a2029;
-      border: 1px solid #232b36;
-      padding: 3px 8px;
-      border-radius: 20px;
-    }
-
-    .trend-badge {
-      font-size: 12px;
-      font-weight: 800;
-      padding: 5px 10px;
-      border-radius: 20px;
-    }
-
-    .trend-up {
-      background: #0ecb81;
-      color: #000;
-    }
-
-    .trend-down {
-      background: #f6465d;
-      color: #fff;
-    }
-
-    .trend-side {
-      background: #1a2029;
-      color: #fff;
-    }
-
-    .auth-wrap {
-      min-height: calc(100vh - 72px);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 20px;
-    }
-
-    .auth-card {
-      background: #151a22;
-      border: 1px solid #232b36;
-      padding: 28px;
-      border-radius: 16px;
-      width: 100%;
-      max-width: 420px;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
-
-    .auth-card input {
-      padding: 13px;
-      border-radius: 10px;
-      border: 1px solid #232b36;
-      background: #0b0e11;
-      color: #fff;
-      width: 100%;
-    }
-
+    * { box-sizing: border-box; font-family: Inter, Arial, sans-serif; }
+    body { margin: 0; background: #0b0e11; color: #e6edf3; }
+    .header { min-height: 72px; display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; border-bottom: 1px solid #232b36; flex-wrap: wrap; gap: 12px; position: sticky; top: 0; background: #0b0e11; z-index: 20; }
+    .logo { font-size: 22px; font-weight: 800; display: flex; gap: 8px; align-items: center; }
+    .logo-mark { width: 36px; height: 36px; border-radius: 8px; background: #f0b90b; color: #000; display: flex; align-items: center; justify-content: center; }
+    .bal { background: #1a2029; border: 1px solid #232b36; padding: 14px 22px; border-radius: 16px; display: flex; gap: 28px; flex-wrap: wrap; }
+    .bal span { display: flex; flex-direction: column; min-width: 95px; }
+    .bal small { font-size: 13px; color: #8b98a9; text-transform: uppercase; font-weight: 700; }
+    .bal b { font-size: 26px; }
+    .btn { border: none; padding: 12px 18px; border-radius: 10px; cursor: pointer; font-weight: 700; }
+    .btn-yellow { background: #f0b90b; color: #000; }
+    .btn-ghost { background: #1a2029; color: #fff; border: 1px solid #232b36; }
+    .btn-green { background: #0ecb81; color: #fff; }
+    .btn-red { background: #f6465d; color: #fff; }
+    .layout { display: flex; height: calc(100vh - 72px); overflow: hidden; }
+    .watch { width: 260px; background: #151a22; border-right: 1px solid #232b36; overflow-y: auto; }
+    .witem { display: flex; justify-content: space-between; padding: 13px 14px; cursor: pointer; border-left: 3px solid transparent; }
+    .witem.active { background: #1a2029; border-left-color: #f0b90b; }
+    .main { flex: 1; display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
+    .chead { padding: 12px 16px 0; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+    .tf { display: flex; gap: 4px; background: #151a22; border: 1px solid #232b36; border-radius: 8px; padding: 3px; }
+    .tf button { background: transparent; color: #8b98a9; border: none; padding: 7px 12px; border-radius: 6px; cursor: pointer; }
+    .tf button.active { background: #fff; color: #000; }
+    .chartbox { margin: 12px 16px; background: #151a22; border: 1px solid #232b36; border-radius: 12px; padding: 12px; }
+    #chart { width: 100% !important; height: 520px !important; }
+    .bottom { flex: 1; margin: 0 16px 12px; background: #151a22; border: 1px solid #232b36; border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; }
+    .btabs { display: flex; border-bottom: 1px solid #232b36; }
+    .btab { background: transparent; color: #8b98a9; border: none; padding: 12px 16px; cursor: pointer; }
+    .btab.active { color: #fff; border-bottom: 2px solid #f0b90b; }
+    .bcontent { flex: 1; overflow-y: auto; padding: 12px; }
+    .trow { display: flex; justify-content: space-between; align-items: center; padding: 12px; background: #0b0e11; border: 1px solid #232b36; border-radius: 10px; margin-bottom: 8px; flex-wrap: wrap; gap: 8px; cursor: pointer; }
+    .trow button { background: #f6465d; color: #fff; border: none; padding: 8px 14px; border-radius: 8px; cursor: pointer; }
+    .panel { width: 320px; background: #151a22; border-left: 1px solid #232b36; padding: 16px; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; }
+    .field label { font-size: 12px; color: #8b98a9; display: block; margin-bottom: 6px; }
+    .field select, .field input { width: 100%; padding: 11px; border-radius: 10px; border: 1px solid #232b36; background: #0b0e11; color: #fff; }
+    .row2 { display: flex; gap: 8px; }
+    .row2 .field { flex: 1; }
+    .bs { display: flex; gap: 8px; }
+    .buy { flex: 1; background: #0ecb81; color: #fff; border: none; padding: 16px; border-radius: 10px; font-weight: 800; cursor: pointer; }
+    .sell { flex: 1; background: #f6465d; color: #fff; border: none; padding: 16px; border-radius: 10px; font-weight: 800; cursor: pointer; }
+    .modal { position: fixed; inset: 0; background: rgba(0,0,0,0.7); display: flex; justify-content: center; align-items: center; z-index: 100; padding: 16px; }
+    .mcard { background: #151a22; border: 1px solid #232b36; padding: 22px; border-radius: 16px; width: 100%; max-width: 440px; display: flex; flex-direction: column; gap: 12px; }
+    .mcard input { padding: 12px; background: #0b0e11; color: #fff; border: 1px solid #232b36; border-radius: 10px; width: 100%; }
+    .badge { font-size: 11px; background: #1a2029; border: 1px solid #232b36; padding: 3px 8px; border-radius: 20px; }
+    .trend-badge { font-size: 12px; font-weight: 800; padding: 5px 10px; border-radius: 20px; }
+    .trend-up { background: #0ecb81; color: #000; }
+    .trend-down { background: #f6465d; color: #fff; }
+    .trend-side { background: #1a2029; color: #fff; }
+    .auth-wrap { min-height: calc(100vh - 72px); display: flex; align-items: center; justify-content: center; padding: 20px; }
+    .auth-card { background: #151a22; border: 1px solid #232b36; padding: 28px; border-radius: 16px; width: 100%; max-width: 420px; display: flex; flex-direction: column; gap: 12px; }
+    .auth-card input { padding: 13px; border-radius: 10px; border: 1px solid #232b36; background: #0b0e11; color: #fff; width: 100%; }
     @media (max-width: 980px) {
-      .layout {
-        flex-direction: column;
-        height: auto;
-        overflow: visible;
-      }
-
-      .watch {
-        width: 100%;
-        max-height: 220px;
-      }
-
-      .panel {
-        width: 100%;
-      }
-
-      #chart {
-        height: 400px !important;
-      }
+      .layout { flex-direction: column; height: auto; overflow: visible; }
+      .watch { width: 100%; max-height: 220px; }
+      .panel { width: 100%; }
+      #chart { height: 400px !important; }
     }
   </style>
 </head>
@@ -430,22 +74,10 @@
     </div>
     <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
       <div class="bal">
-        <span>
-          <small>Balance</small>
-          <b id="balance">$0.00</b>
-        </span>
-        <span>
-          <small>Equity</small>
-          <b id="equity">$0.00</b>
-        </span>
-        <span>
-          <small>Floating</small>
-          <b id="floating">$0.00</b>
-        </span>
-        <span>
-          <small>Today</small>
-          <b id="todayPnL">$0.00</b>
-        </span>
+        <span><small>Balance</small><b id="balance">$0.00</b></span>
+        <span><small>Equity</small><b id="equity">$0.00</b></span>
+        <span><small>Floating</small><b id="floating">$0.00</b></span>
+        <span><small>Today</small><b id="todayPnL">$0.00</b></span>
       </div>
       <button class="btn btn-yellow" onclick="showDeposit()">+ Add Funds</button>
       <button class="btn btn-ghost" onclick="showWithdraw()">Withdraw</button>
@@ -453,7 +85,6 @@
     </div>
   </header>
 
-  <!-- LOGIN -->
   <div id="authScreen" class="auth-wrap">
     <div class="auth-card">
       <div style="font-size:32px; font-weight:900;">Web Broker</div>
@@ -466,13 +97,12 @@
     </div>
   </div>
 
-  <!-- MAIN -->
   <main id="mainScreen" style="display:none;">
     <div class="layout">
 
       <aside class="watch">
         <div style="padding:12px; font-weight:700;">
-          Watchlist <span id="liveDot" style="color:#0ecb81;">● LIVE</span>
+          Watchlist <span style="color:#0ecb81;">● REAL - Yahoo Finance</span>
         </div>
         <div id="watchlist"></div>
       </aside>
@@ -497,7 +127,7 @@
 
         <div class="chartbox">
           <div style="display:flex; justify-content:space-between; font-size:12px; color:#8b98a9;">
-            <span id="candleInfo">Loading...</span>
+            <span id="candleInfo">Loading REAL candles...</span>
             <span id="livePrice">-</span>
           </div>
           <div style="display:flex; gap:14px; font-size:13px; margin:6px 0;">
@@ -510,12 +140,12 @@
           </div>
           <div id="chart"></div>
           <div id="learnBox" style="background:#0b0e11; border:1px solid #232b36; border-radius:10px; padding:10px; font-size:13px; margin-top:8px;">
-            <b>Learn:</b> Loading...
+            <b>Learn:</b> Loading real trend...
           </div>
           <div style="display:flex; gap:8px; margin-top:8px;">
             <button class="btn btn-ghost" onclick="chart.timeScale().fitContent()">Fit</button>
             <button class="btn btn-ghost" onclick="chart.timeScale().scrollToRealTime()">Go Live</button>
-            <span style="font-size:12px; color:#8b98a9; align-self:center;">Candles move every second like MT5 - watch last candle grow</span>
+            <span style="font-size:12px; color:#8b98a9; align-self:center;">Real candles from Yahoo Finance - same as TradingView</span>
           </div>
         </div>
 
@@ -525,22 +155,19 @@
             <button class="btab" onclick="showB('hist')" id="bt-hist">History</button>
           </div>
           <div class="bcontent">
-            <div id="b-open">
-              <div id="openTrades"></div>
-            </div>
-            <div id="b-hist" style="display:none;">
-              <div id="history"></div>
-            </div>
+            <div id="b-open"><div id="openTrades"></div></div>
+            <div id="b-hist" style="display:none;"><div id="history"></div></div>
           </div>
         </div>
       </section>
 
       <aside class="panel">
         <h3 style="margin:0;">New Order</h3>
-
         <div class="field">
           <label>Lot Size</label>
           <select id="lotSel">
+            <option value="0.0001">0.0001 - Tiny</option>
+            <option value="0.001">0.001 - Tiny</option>
             <option value="0.01" selected>0.01 - Micro</option>
             <option value="0.05">0.05</option>
             <option value="0.10">0.10 - Mini</option>
@@ -548,7 +175,6 @@
             <option value="1.00">1.00 - Standard</option>
           </select>
         </div>
-
         <div style="background:#0b0e11; border:1px solid #232b36; border-radius:10px; padding:12px; display:flex; flex-direction:column; gap:10px;">
           <b>Risk / Reward in $</b>
           <div class="row2">
@@ -578,7 +204,6 @@
             <button class="btn btn-ghost" style="padding:6px 10px;" onclick="setRR(1, 4.5)">$1 / $4.50</button>
           </div>
         </div>
-
         <div class="bs">
           <button class="sell" onclick="openTrade('SELL')">SELL<br><span id="sellP"></span></button>
           <button class="buy" onclick="openTrade('BUY')">BUY<br><span id="buyP"></span></button>
@@ -589,7 +214,6 @@
     </div>
   </main>
 
-  <!-- MODALS -->
   <div id="depositModal" class="modal" style="display:none;">
     <div class="mcard">
       <h3>Add Funds</h3>
@@ -627,19 +251,13 @@
   </div>
 
 <script>
-  // ============================================================
-  // BASE - AUTO: localhost uses localhost:3000, live uses domain
-  // BUG FIX: Before it always used raymonddomain even on localhost,
-  // so price looked dead on localhost:5500
-  // ============================================================
-  let BASE = 'http://localhost:5000';
+  let BASE = 'https://raymonddomain.dev';
   if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
     BASE = 'https://raymonddomain.dev';
   }
 
   let token = localStorage.getItem('nano_token') || '';
 
-  // Keep last pair / timeframe after refresh - never reset to EURUSD
   if (!localStorage.getItem('wb_symbol')) {
     localStorage.setItem('wb_symbol', 'GBPJPY');
   }
@@ -656,15 +274,12 @@
   let prices = {};
   let openLocal = [];
   let myBalance = 0;
-  let isAdmin = false;
   let lastCandle = null;
   let editId = null;
   let loadId = 0;
   let priceLines = [];
   let closingIds = new Set();
-  let lastSyncAt = 0;
 
-  // Same SYMBOLS as backend - pipSize / pipValue / decimals
   let SYM = {
     'EURUSD': { name: 'Euro / US Dollar', pipSize: 0.0001, pipValuePerLot: 10, decimals: 5 },
     'GBPUSD': { name: 'Pound / US Dollar', pipSize: 0.0001, pipValuePerLot: 10, decimals: 5 },
@@ -682,7 +297,6 @@
 
   let ORDER = ['EURUSD', 'GBPUSD', 'USDJPY', 'AUDUSD', 'USDCAD', 'USDCHF', 'NZDUSD', 'EURGBP', 'EURJPY', 'GBPJPY', 'XAUUSD', 'BTCUSD'];
 
-  // Same profit formula as backend
   function calcProfit(symbol, type, lot, open, current) {
     let info = SYM[symbol];
     if (!info) return 0;
@@ -693,7 +307,6 @@
     return parseFloat(((diff / info.pipSize) * info.pipValuePerLot * lot).toFixed(4));
   }
 
-  // Dollars -> Price
   function d2p(sym, type, lot, open, dollars, isSL) {
     if (!dollars || !lot) return null;
     if (sym === 'BTCUSD') {
@@ -705,7 +318,6 @@
     return type === 'BUY' ? (isSL ? open - diff : open + diff) : (isSL ? open + diff : open - diff);
   }
 
-  // Price -> Dollars
   function p2d(symbol, type, lot, open, price) {
     return Math.abs(calcProfit(symbol, type, lot, open, price));
   }
@@ -727,10 +339,10 @@
     return '$' + Number(v || 0).toFixed(2);
   }
 
-  // Small profit shows 4 decimals, not $0.00
-  function fp(p) {
-    let v = Number(p || 0);
-    if (Math.abs(v) < 1) {
+  // YOUR RULE: lot 0.01+ = 2 decimals, lot 0.001 / 0.0001 = 4 decimals
+  function fp(profit, lot) {
+    let v = Number(profit || 0);
+    if (lot !== undefined && lot < 0.01) {
       return '$' + v.toFixed(4);
     }
     return '$' + v.toFixed(2);
@@ -810,14 +422,12 @@
     });
     selectSymbol(cur);
     syncFull();
-    // BUG FIX: was 5s / 10s before, so candles looked frozen. Now 1.5s.
-    setInterval(syncLite, 1500);
+    setInterval(syncLite, 2000);
   }
 
   function initChart() {
     let el = document.getElementById('chart');
     if (chart) return;
-
     chart = LightweightCharts.createChart(el, {
       layout: { background: { color: '#151a22' }, textColor: '#e6edf3' },
       grid: { vertLines: { color: '#232b36' }, horzLines: { color: '#232b36' } },
@@ -829,7 +439,6 @@
       crosshair: { mode: 1 },
       rightPriceScale: { autoScale: true, scaleMargins: { top: 0.1, bottom: 0.1 } }
     });
-
     series = chart.addCandlestickSeries({
       upColor: '#0ecb81',
       downColor: '#f6465d',
@@ -839,14 +448,12 @@
       priceLineVisible: true,
       lastValueVisible: true
     });
-
     smaSeries = chart.addLineSeries({
       color: '#f0b90b',
       lineWidth: 2,
       priceLineVisible: false,
       lastValueVisible: false
     });
-
     new ResizeObserver(() => {
       if (chart && el.clientWidth > 0) {
         chart.resize(el.clientWidth, 520);
@@ -866,21 +473,19 @@
     let ch = (last.close - first) / first * 100;
     let badge = document.getElementById('trendBadge');
     let learn = document.getElementById('learnBox');
-
     if (last.close > sma && ch > 0.02) {
       badge.className = 'trend-badge trend-up';
-      badge.innerText = '▲ UPTREND';
-      learn.innerHTML = '<b>Learn:</b> Price ABOVE yellow SMA, going UP. Buyers winning - MT5 traders look for BUY.';
+      badge.innerText = '▲ UPTREND - Buyers Strong';
+      learn.innerHTML = '<b>Learn:</b> Price ABOVE yellow SMA, going UP. Buyers winning. MT5 traders look for BUY here.';
     } else if (last.close < sma && ch < -0.02) {
       badge.className = 'trend-badge trend-down';
-      badge.innerText = '▼ DOWNTREND';
-      learn.innerHTML = '<b>Learn:</b> Price BELOW yellow SMA, going DOWN. Sellers winning - MT5 traders look for SELL.';
+      badge.innerText = '▼ DOWNTREND - Sellers Strong';
+      learn.innerHTML = '<b>Learn:</b> Price BELOW yellow SMA, going DOWN. Sellers winning. MT5 traders look for SELL here.';
     } else {
       badge.className = 'trend-badge trend-side';
-      badge.innerText = '◐ SIDEWAYS';
+      badge.innerText = '◐ SIDEWAYS - Wait';
       learn.innerHTML = '<b>Learn:</b> Price sideways around yellow line. Smart traders WAIT.';
     }
-
     let smaData = [];
     for (let i = 19; i < candles.length; i++) {
       let s = 0;
@@ -895,7 +500,7 @@
   async function loadCandles(sym) {
     if (!series) return;
     let my = ++loadId;
-    document.getElementById('candleInfo').innerText = 'Loading ' + (SYM[sym]?.name || sym) + ' ' + tf + '...';
+    document.getElementById('candleInfo').innerText = 'Loading REAL ' + (SYM[sym]?.name || sym) + ' ' + tf + ' from Yahoo...';
     try {
       let r = await fetch(BASE + `/api/candles/${sym}?timeframe=${tf}`, { headers: authHeaders() });
       let data = await r.json();
@@ -908,7 +513,7 @@
       series.setData(clean);
       if (clean.length) {
         lastCandle = { ...clean[clean.length - 1] };
-        document.getElementById('candleInfo').innerText = 'Showing ' + (SYM[sym]?.name || sym) + ' - ' + clean.length + ' candles - ' + tf + ' - LIVE';
+        document.getElementById('candleInfo').innerText = 'REAL ' + (SYM[sym]?.name || sym) + ' - ' + clean.length + ' candles - ' + tf + ' - Yahoo Finance';
         chart.timeScale().fitContent();
         updateLearn(clean);
         drawLines();
@@ -928,7 +533,6 @@
     });
     lastCandle = null;
     if (series) series.setData([]);
-    // Do NOT clear openLocal here - switching pair never deletes trades
     await loadCandles(sym);
     updatePreview();
   }
@@ -982,17 +586,10 @@
     });
   }
 
-  // ============================================================
-  // TICK - MT5 style: update last candle every 500ms
-  // BUG FIX: Before, tick used saved candles and never updated.
-  // Now it uses REAL price from backend every time.
-  // ============================================================
   function tick() {
     if (!prices[cur] || !series) return;
-
     let price = prices[cur];
     let d = dec(cur);
-
     document.getElementById('curPrice').innerText = price.toFixed(d);
     document.getElementById('buyP').innerText = price.toFixed(d);
     document.getElementById('sellP').innerText = price.toFixed(d);
@@ -1003,12 +600,10 @@
       if (price > lastCandle.high) lastCandle.high = price;
       if (price < lastCandle.low) lastCandle.low = price;
       series.update(lastCandle);
-
       document.getElementById('oO').innerText = lastCandle.open.toFixed(d);
       document.getElementById('oH').innerText = lastCandle.high.toFixed(d);
       document.getElementById('oL').innerText = lastCandle.low.toFixed(d);
       document.getElementById('oC').innerText = lastCandle.close.toFixed(d);
-
       let ch = (lastCandle.close - lastCandle.open) / lastCandle.open * 100;
       let el = document.getElementById('oCh');
       el.innerText = (ch >= 0 ? '+' : '') + ch.toFixed(3) + '%';
@@ -1027,7 +622,7 @@
       fl += t.profit;
       let el = document.getElementById('prof-' + t._id);
       if (el) {
-        el.innerText = fp(t.profit);
+        el.innerText = fp(t.profit, t.lot);
         el.style.color = t.profit >= 0 ? '#0ecb81' : '#f6465d';
       }
       let ne = document.getElementById('now-' + t._id);
@@ -1038,7 +633,6 @@
     document.getElementById('floating').style.color = fl >= 0 ? '#0ecb81' : '#f6465d';
     document.getElementById('equity').innerText = m2(myBalance + fl);
 
-    // Frontend SL/TP backup - if backend misses, frontend closes
     for (let t of [...openLocal]) {
       if (String(t._id).startsWith('temp-')) continue;
       if (closingIds.has(t._id)) continue;
@@ -1057,7 +651,7 @@
         fetch(BASE + `/api/trade/close/${t._id}`, { method: 'POST', headers: headers() })
           .then(r => r.json())
           .then(d => {
-            alert(hit + ' Hit! Profit: ' + fp(d.trade?.profit ?? calcProfit(t.symbol, t.type, t.lot, t.openPrice, p)));
+            alert(hit + ' Hit! Profit: ' + fp(d.trade?.profit ?? calcProfit(t.symbol, t.type, t.lot, t.openPrice, p), t.lot));
             closingIds.delete(t._id);
             openLocal = openLocal.filter(x => x._id !== t._id);
             renderOpen();
@@ -1086,14 +680,12 @@
     let lot = getLot();
     let price = prices[cur] || 0;
     if (!price) return;
-
     if (document.activeElement && ['riskD', 'rewD'].includes(document.activeElement.id)) {
       let sl = d2p(cur, 'BUY', lot, price, risk, true);
       let tp = d2p(cur, 'BUY', lot, price, rew, false);
       if (risk) document.getElementById('slIn').value = sl.toFixed(dec(cur));
       if (rew) document.getElementById('tpIn').value = tp.toFixed(dec(cur));
     }
-
     if (risk || rew) {
       let slP = parseFloat(document.getElementById('slIn').value);
       let tpP = parseFloat(document.getElementById('tpIn').value);
@@ -1201,7 +793,8 @@
         closingIds.delete(id);
         return alert(d.message);
       }
-      document.getElementById('msg').innerText = `Closed! Profit: ${fp(d.trade?.profit || 0)} - Added to Balance`;
+      let closedLot = d.trade?.lot || 0.01;
+      document.getElementById('msg').innerText = `Closed! Profit: ${fp(d.trade?.profit || 0, closedLot)} - Added to Balance`;
       openLocal = openLocal.filter(x => String(x._id) !== String(id));
       renderOpen();
       drawLines();
@@ -1318,8 +911,6 @@
           prices[k] = parseFloat(d.prices[k].toFixed(dec(k)));
         }
         myBalance = d.balance;
-        isAdmin = d.isAdmin;
-
         let seen = new Set();
         openLocal = [];
         d.openTrades.forEach(t => {
@@ -1337,21 +928,18 @@
             takeProfit: t.takeProfit
           });
         });
-
         document.getElementById('balance').innerText = m2(d.balance);
         renderOpen();
         drawLines();
-
         document.getElementById('history').innerHTML = !d.history.length
           ? '<p style="color:#8b98a9">No history</p>'
           : d.history.map(t => `
             <div class="trow" style="cursor:default">
               <b>${t.symbol} ${t.type} ${t.lot} lot</b>
               <span>${Number(t.openPrice).toFixed(dec(t.symbol))} → ${Number(t.closePrice).toFixed(dec(t.symbol))}</span>
-              <b style="color:${t.profit >= 0 ? '#0ecb81' : '#f6465d'}">${fp(t.profit)}</b>
+              <b style="color:${t.profit >= 0 ? '#0ecb81' : '#f6465d'}">${fp(t.profit, t.lot)}</b>
             </div>
           `).join('');
-
         let dr = await fetch(BASE + '/api/history/daily', { headers: authHeaders() });
         let dd = await dr.json();
         if (!dd.message) {
@@ -1371,9 +959,7 @@
           prices[k] = parseFloat(d.p[k].toFixed(dec(k)));
         }
         myBalance = d.b;
-        lastSyncAt = Date.now();
         document.getElementById('balance').innerText = m2(d.b);
-
         let seen = new Set();
         let nt = [];
         d.o.forEach(t => {
@@ -1391,7 +977,6 @@
             takeProfit: t.tp
           });
         });
-
         let oldIds = openLocal.filter(x => !String(x._id).startsWith('temp-')).map(x => String(x._id)).sort().join(',');
         let newIds = nt.map(x => String(x._id)).sort().join(',');
         if (oldIds !== newIds) {
@@ -1402,8 +987,6 @@
         } else {
           openLocal = nt;
         }
-
-        // If backend rolled to a new candle bucket, reload candles
         let now = Math.floor(Date.now() / 1000);
         let tfSec = { '1m': 60, '5m': 300, '15m': 900, '30m': 1800, '1h': 3600, '4h': 14400, '1d': 86400 }[tf];
         if (lastCandle && Math.floor(now / tfSec) * tfSec > lastCandle.time) {
@@ -1424,12 +1007,10 @@
       uniq.push(t);
     });
     openLocal = uniq;
-
     if (!openLocal.length) {
       div.innerHTML = '<p style="color:#8b98a9">No open trades yet.</p>';
       return;
     }
-
     div.innerHTML = openLocal.map(t => {
       let curP = prices[t.symbol] || t.openPrice;
       let sl = t.stopLoss
@@ -1446,7 +1027,7 @@
             <span class="badge">${tp}</span>
           </div>
           <span>Open: ${t.openPrice} → Now: <span id="now-${t._id}">${curP.toFixed(dec(t.symbol))}</span></span>
-          <span>Profit: <span id="prof-${t._id}">${fp(t.profit || 0)}</span></span>
+          <span>Profit: <span id="prof-${t._id}">${fp(t.profit || 0, t.lot)}</span></span>
           <button onclick="event.stopPropagation(); closeTrade('${t._id}')">Close</button>
         </div>
       `;
