@@ -371,7 +371,7 @@ async function login() {
 }
 function logout() { localStorage.removeItem('nano_token'); location.reload(); }
 
-// V19: ZOOM A LITTLE BIT ONLY - clamp zoom + pan so candles stay in box
+// V20: ZOOM FIXED TO 40 ONLY - MIN 40 / MAX 40 - price numbers locked
 let isClampingZoom = false;
 let candleCount = 100;
 function clampZoom() {
@@ -379,18 +379,14 @@ function clampZoom() {
   try {
     const range = chart.timeScale().getVisibleLogicalRange();
     if (!range) return;
-    const MIN_BARS = 40; // zoom in max - at least 40 candles visible
-    const MAX_BARS = 100; // zoom out max - at most 100 candles visible
+    const MIN_BARS = 40;
+    const MAX_BARS = 40;
     let from = range.from, to = range.to;
     let width = to - from;
-    if (width < MIN_BARS) {
+    if (width < MIN_BARS || width > MAX_BARS) {
       const mid = (from + to) / 2;
-      from = mid - MIN_BARS / 2; to = mid + MIN_BARS / 2;
-    } else if (width > MAX_BARS) {
-      const mid = (from + to) / 2;
-      from = mid - MAX_BARS / 2; to = mid + MAX_BARS / 2;
+      from = mid - 20; to = mid + 20;
     }
-    // Pan clamp - cannot drag past first / last candle
     if (to > candleCount + 4) { const shift = to - (candleCount + 4); from -= shift; to -= shift; }
     if (from < -4) { const shift = -4 - from; from += shift; to += shift; }
     if (from !== range.from || to !== range.to) {
@@ -398,6 +394,8 @@ function clampZoom() {
       chart.timeScale().setVisibleLogicalRange({ from, to });
       setTimeout(() => { isClampingZoom = false; }, 50);
     }
+    // Also lock price scale - never let it stretch out
+    try { candleSeries.priceScale().applyOptions({ autoScale: true, scaleMargins: { top: 0.08, bottom: 0.08 } }); } catch(e) {}
   } catch(e) {}
 }
 
@@ -490,16 +488,15 @@ function initChart() {
     layout: { background: { color: '#151a22' }, textColor: '#e6edf3' },
     grid: { vertLines: { color: '#232b36' }, horzLines: { color: '#232b36' } },
     width: chartEl.clientWidth || 600, height: 360,
-    // V19: Zoom allowed a little bit - wheel + pinch + drag ON, but clamped in clampZoom()
+    // V20: Candle zoom allowed a little, PRICE NUMBER zoom OFF
     handleScroll: { mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
-    handleScale: { axisPressedMouseMove: true, mouseWheel: true, pinch: true },
-    timeScale: { timeVisible: true, secondsVisible: false, rightOffset: 4, barSpacing: 8, minBarSpacing: 4, maxBarSpacing: 14, lockVisibleTimeRangeOnResize: false },
+    handleScale: { axisPressedMouseMove: false, mouseWheel: true, pinch: true },
+    timeScale: { timeVisible: true, secondsVisible: false, rightOffset: 4, barSpacing: 8, minBarSpacing: 7, maxBarSpacing: 9, lockVisibleTimeRangeOnResize: false },
     crosshair: { mode: 1 },
     rightPriceScale: { autoScale: true, entireText: true, scaleMargins: { top: 0.08, bottom: 0.08 } }
   });
   candleSeries = chart.addCandlestickSeries({ upColor: '#0ecb81', downColor: '#f6465d', wickUpColor: '#0ecb81', wickDownColor: '#f6465d', priceScaleId: 'right', priceFormat: { type: 'price', precision: 5, minMove: 0.00001 } });
   candleSeries.priceScale().applyOptions({ autoScale: true, scaleMargins: { top: 0.08, bottom: 0.08 } });
-  // V19: Every zoom / pan goes through clamp - keeps candles in box
   chart.timeScale().subscribeVisibleLogicalRangeChange(() => { clampZoom(); });
   const ro = new ResizeObserver(() => {
     if (chart && chartEl.clientWidth > 0) { chart.resize(chartEl.clientWidth, 360); clampZoom(); }
@@ -532,6 +529,13 @@ async function loadCandles(symbol) {
       document.getElementById('chartSymbolLabel').innerText = SYMBOL_NAMES[symbol] + ' - ' + currentTimeframe;
       document.getElementById('candleSource').innerText = 'Showing ' + (SYMBOL_NAMES[symbol] || symbol) + ' - ' + clean.length + ' candles';
       chart.timeScale().fitContent();
+      // Force exactly 40 visible after load
+      setTimeout(() => {
+        try {
+          const total = clean.length;
+          chart.timeScale().setVisibleLogicalRange({ from: total - 40, to: total });
+        } catch(e) {}
+      }, 100);
     }
   } catch(e) { console.log('candles failed', e); }
 }
