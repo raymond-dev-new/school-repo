@@ -53,8 +53,7 @@
   .tf-btn.active { background:white; color:black; }
   .chart-box { margin:12px 16px; background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:12px; overflow:hidden; flex-shrink:0; position:relative; }
   .chart-meta { display:flex; justify-content:space-between; font-size:12px; color:var(--muted); margin-bottom:6px; flex-wrap:wrap; gap:6px; }
-  /* V18: Chart locked inside box - no overflow ever */
-  #chart { width:100% !important; height:360px !important; min-height:360px; overflow:hidden !important; position:relative; display:block; touch-action:none; }
+  #chart { width:100% !important; height:360px !important; min-height:360px; overflow:hidden !important; position:relative; display:block; }
   #chart > div { max-width:100% !important; max-height:100% !important; overflow:hidden !important; }
   #chart canvas { max-width:100% !important; }
   .bottom { flex:1; margin:0 16px 12px; background:var(--panel); border:1px solid var(--border); border-radius:12px; overflow:hidden; display:flex; flex-direction:column; min-height:0; }
@@ -372,12 +371,34 @@ async function login() {
 }
 function logout() { localStorage.removeItem('nano_token'); location.reload(); }
 
-// V18: Force candles to stay inside box - called after every update
-let fitTimer = null;
-function lockChartInsideBox() {
-  if (!chart) return;
-  if (fitTimer) clearTimeout(fitTimer);
-  fitTimer = setTimeout(() => { try { chart.timeScale().fitContent(); } catch(e){} }, 50);
+// V19: ZOOM A LITTLE BIT ONLY - clamp zoom + pan so candles stay in box
+let isClampingZoom = false;
+let candleCount = 100;
+function clampZoom() {
+  if (!chart || isClampingZoom) return;
+  try {
+    const range = chart.timeScale().getVisibleLogicalRange();
+    if (!range) return;
+    const MIN_BARS = 40; // zoom in max - at least 40 candles visible
+    const MAX_BARS = 100; // zoom out max - at most 100 candles visible
+    let from = range.from, to = range.to;
+    let width = to - from;
+    if (width < MIN_BARS) {
+      const mid = (from + to) / 2;
+      from = mid - MIN_BARS / 2; to = mid + MIN_BARS / 2;
+    } else if (width > MAX_BARS) {
+      const mid = (from + to) / 2;
+      from = mid - MAX_BARS / 2; to = mid + MAX_BARS / 2;
+    }
+    // Pan clamp - cannot drag past first / last candle
+    if (to > candleCount + 4) { const shift = to - (candleCount + 4); from -= shift; to -= shift; }
+    if (from < -4) { const shift = -4 - from; from += shift; to += shift; }
+    if (from !== range.from || to !== range.to) {
+      isClampingZoom = true;
+      chart.timeScale().setVisibleLogicalRange({ from, to });
+      setTimeout(() => { isClampingZoom = false; }, 50);
+    }
+  } catch(e) {}
 }
 
 function startMT5Engine() {
@@ -399,13 +420,13 @@ function startMT5Engine() {
       if (bucket > lastCandleTime) {
         lastCandle = { time: bucket, open: price, high: price, low: price, close: price };
         lastCandleTime = bucket;
+        candleCount++;
       } else {
         lastCandle.close = price;
         if (price > lastCandle.high) lastCandle.high = price;
         if (price < lastCandle.low) lastCandle.low = price;
       }
       candleSeries.update(lastCandle);
-      lockChartInsideBox();
     }
     updateWatchlistPrices();
     let floating = 0;
@@ -469,23 +490,19 @@ function initChart() {
     layout: { background: { color: '#151a22' }, textColor: '#e6edf3' },
     grid: { vertLines: { color: '#232b36' }, horzLines: { color: '#232b36' } },
     width: chartEl.clientWidth || 600, height: 360,
-    // V18 LOCKED - NO ZOOM / NO PAN / NO SCROLL OUTSIDE BOX
-    handleScroll: { mouseWheel: false, pressedMouseMove: false, horzTouchDrag: false, vertTouchDrag: false },
-    handleScale: { axisPressedMouseMove: false, mouseWheel: false, pinch: false },
-    timeScale: { timeVisible: true, secondsVisible: false, rightOffset: 4, barSpacing: 8, handleScroll: false, handleScale: false, lockVisibleTimeRangeOnResize: true },
+    // V19: Zoom allowed a little bit - wheel + pinch + drag ON, but clamped in clampZoom()
+    handleScroll: { mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
+    handleScale: { axisPressedMouseMove: true, mouseWheel: true, pinch: true },
+    timeScale: { timeVisible: true, secondsVisible: false, rightOffset: 4, barSpacing: 8, minBarSpacing: 4, maxBarSpacing: 14, lockVisibleTimeRangeOnResize: false },
     crosshair: { mode: 1 },
     rightPriceScale: { autoScale: true, entireText: true, scaleMargins: { top: 0.08, bottom: 0.08 } }
   });
   candleSeries = chart.addCandlestickSeries({ upColor: '#0ecb81', downColor: '#f6465d', wickUpColor: '#0ecb81', wickDownColor: '#f6465d', priceScaleId: 'right', priceFormat: { type: 'price', precision: 5, minMove: 0.00001 } });
   candleSeries.priceScale().applyOptions({ autoScale: true, scaleMargins: { top: 0.08, bottom: 0.08 } });
-  // V18: If chart ever tries to go out, snap it back inside
-  chart.timeScale().subscribeVisibleTimeRangeChange(() => { lockChartInsideBox(); });
-  chart.timeScale().subscribeVisibleLogicalRangeChange(() => { lockChartInsideBox(); });
-  // V18: Block pinch / wheel zoom on chart element itself
-  chartEl.addEventListener('wheel', (e) => { e.preventDefault(); lockChartInsideBox(); }, { passive: false });
-  chartEl.addEventListener('touchmove', (e) => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+  // V19: Every zoom / pan goes through clamp - keeps candles in box
+  chart.timeScale().subscribeVisibleLogicalRangeChange(() => { clampZoom(); });
   const ro = new ResizeObserver(() => {
-    if (chart && chartEl.clientWidth > 0) { chart.resize(chartEl.clientWidth, 360); lockChartInsideBox(); }
+    if (chart && chartEl.clientWidth > 0) { chart.resize(chartEl.clientWidth, 360); clampZoom(); }
   });
   ro.observe(chartEl);
 }
@@ -505,6 +522,7 @@ async function loadCandles(symbol) {
       setTimeout(() => loadCandles(symbol), 300);
       return;
     }
+    candleCount = clean.length;
     candleSeries.setData(clean);
     if (clean.length) {
       lastCandle = { ...clean[clean.length - 1] };
