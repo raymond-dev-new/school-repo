@@ -198,7 +198,7 @@
           <div style="display:flex; gap:6px; flex-wrap:wrap;">
             <button class="btn btn-ghost" style="padding:6px 10px;" onclick="setRR(0.5, 2.5)">$0.50 / $2.50</button>
             <button class="btn btn-ghost" style="padding:6px 10px;" onclick="setRR(1, 5)">$1 / $5</button>
-            <button class="btn btn-ghost" style="padding:6px 10px;" onclick="setRR(1, 4.5)">$1 / $4.50</button>
+            <button class="btn btn-ghost" style="padding:6px 10px;" onclick="setRR(1, 10)">$1 / $10</button>
           </div>
         </div>
         <div class="bs">
@@ -243,33 +243,19 @@
   </div>
 
 <script>
-  // ONLY DOMAIN - NEVER LOCALHOST
   let BASE = 'https://raymonddomain.dev';
-
   let token = localStorage.getItem('nano_token') || '';
-
-  if (!localStorage.getItem('wb_symbol')) {
-    localStorage.setItem('wb_symbol', 'GBPJPY');
-  }
-  if (!localStorage.getItem('wb_tf')) {
-    localStorage.setItem('wb_tf', '30m');
-  }
-
+  if (!localStorage.getItem('wb_symbol')) localStorage.setItem('wb_symbol', 'GBPJPY');
+  if (!localStorage.getItem('wb_tf')) localStorage.setItem('wb_tf', '30m');
   let cur = localStorage.getItem('wb_symbol') || 'GBPJPY';
   let tf = localStorage.getItem('wb_tf') || '30m';
-
   let chart = null;
   let series = null;
   let smaSeries = null;
-
-  // prices = local ticks, 0 network. Moves every 250ms in browser only.
   let prices = {};
-  // lastRealPrice = anchor from backend, fetched rarely to stop drift
   let lastRealPrice = {};
-  // Candle cache - fetch once per symbol+tf, reuse
   let candleCache = {};
   let candleCacheTime = {};
-
   let openLocal = [];
   let myBalance = 0;
   let lastCandle = null;
@@ -278,6 +264,9 @@
   let priceLines = [];
   let closingIds = new Set();
   let lastSyncAt = 0;
+  // MT5 TREND - remembers direction, so price goes UP then DOWN, not just random
+  let trendDir = {};
+  let trendStepsLeft = {};
 
   let SYM = {
     'EURUSD': { name: 'Euro / US Dollar', pipSize: 0.0001, pipValuePerLot: 10, decimals: 5 },
@@ -296,27 +285,44 @@
 
   let ORDER = ['EURUSD', 'GBPUSD', 'USDJPY', 'AUDUSD', 'USDCAD', 'USDCHF', 'NZDUSD', 'EURGBP', 'EURJPY', 'GBPJPY', 'XAUUSD', 'BTCUSD'];
 
+  // MT5 TICK SIZE - REALISTIC, NOT TOO SMALL
+  // AUDUSD was 0.00001 - too small, profit stuck. Now 0.00005 = 0.5 pip per tick
   function tickSizeFor(symbol) {
-    if (symbol === 'USDJPY' || symbol === 'EURJPY' || symbol === 'GBPJPY') return 0.002;
-    if (symbol === 'XAUUSD') return 0.05;
-    if (symbol === 'BTCUSD') return 1.0;
-    return 0.00001;
+    if (symbol === 'USDJPY' || symbol === 'EURJPY' || symbol === 'GBPJPY') return 0.01;
+    if (symbol === 'XAUUSD') return 0.15;
+    if (symbol === 'BTCUSD') return 5;
+    // EURUSD, GBPUSD, AUDUSD, etc - 0.5 pip per tick, like MT5
+    return 0.00005;
   }
 
+  // MT5 PROFIT - FIXED FOR ALL
   function calcProfit(symbol, type, lot, open, current) {
     let info = SYM[symbol];
     if (!info) return 0;
     let diff = type === 'BUY' ? current - open : open - current;
     if (symbol === 'BTCUSD') {
-      return parseFloat((diff * lot * 100).toFixed(4));
+      // FIX: 0.01 lot BTC, $1 move = $0.01 profit. NOT *100
+      // Example: Buy 0.01 at 67000, price 67100 (+100) => profit = 100 * 0.01 = $1.00
+      return parseFloat((diff * lot).toFixed(4));
     }
+    if (symbol === 'XAUUSD') {
+      // Gold: 0.01 lot, $1 move = $0.10 profit
+      return parseFloat((diff * lot * 10).toFixed(4));
+    }
+    // Forex: (diff / pipSize) * pipValue * lot
+    // AUDUSD 0.01: diff 0.0005 = 5 pips => 5 * 10 * 0.01 = $0.50
     return parseFloat(((diff / info.pipSize) * info.pipValuePerLot * lot).toFixed(4));
   }
 
   function d2p(sym, type, lot, open, dollars, isSL) {
     if (!dollars || !lot) return null;
     if (sym === 'BTCUSD') {
-      let diff = dollars / (lot * 100);
+      // $10 profit on 0.01 lot BTC needs $1000 move: 10 / 0.01 = 1000
+      let diff = dollars / lot;
+      return type === 'BUY' ? (isSL ? open - diff : open + diff) : (isSL ? open + diff : open - diff);
+    }
+    if (sym === 'XAUUSD') {
+      let diff = dollars / (lot * 10);
       return type === 'BUY' ? (isSL ? open - diff : open + diff) : (isSL ? open + diff : open - diff);
     }
     let info = SYM[sym];
@@ -328,45 +334,20 @@
     return Math.abs(calcProfit(symbol, type, lot, open, price));
   }
 
-  function dec(s) {
-    return SYM[s] ? SYM[s].decimals : 5;
-  }
-
+  function dec(s) { return SYM[s] ? SYM[s].decimals : 5; }
   function priceFmt(s) {
     let d = dec(s);
-    return {
-      type: 'price',
-      precision: d,
-      minMove: d === 3 ? 0.001 : d === 2 ? 0.01 : 0.00001
-    };
+    return { type: 'price', precision: d, minMove: d === 3 ? 0.001 : d === 2 ? 0.01 : 0.00001 };
   }
-
-  function m2(v) {
-    return '$' + Number(v || 0).toFixed(2);
-  }
-
+  function m2(v) { return '$' + Number(v || 0).toFixed(2); }
   function fp(profit, lot) {
     let v = Number(profit || 0);
-    if (lot !== undefined && lot < 0.01) {
-      return '$' + v.toFixed(4);
-    }
+    if (lot !== undefined && lot < 0.01) return '$' + v.toFixed(4);
     return '$' + v.toFixed(2);
   }
-
-  function roundPrice(symbol, price) {
-    return parseFloat(Number(price).toFixed(dec(symbol)));
-  }
-
-  function headers() {
-    return {
-      'Content-Type': 'application/json',
-      'Authorization': 'Bearer ' + token
-    };
-  }
-
-  function authHeaders() {
-    return { 'Authorization': 'Bearer ' + token };
-  }
+  function roundPrice(symbol, price) { return parseFloat(Number(price).toFixed(dec(symbol))); }
+  function headers() { return { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token }; }
+  function authHeaders() { return { 'Authorization': 'Bearer ' + token }; }
 
   function showB(n) {
     document.getElementById('b-open').style.display = n === 'open' ? 'block' : 'none';
@@ -374,27 +355,15 @@
     document.querySelectorAll('.btab').forEach(b => b.classList.remove('active'));
     document.getElementById('bt-' + n).classList.add('active');
   }
-
   function setTF(t) {
     tf = t;
     localStorage.setItem('wb_tf', t);
-    document.querySelectorAll('.tf button').forEach(b => {
-      b.classList.toggle('active', b.dataset.tf === t);
-    });
+    document.querySelectorAll('.tf button').forEach(b => { b.classList.toggle('active', b.dataset.tf === t); });
     lastCandle = null;
     loadCandles(cur, true);
   }
-
-  function fitChart() {
-    if (!chart) return;
-    chart.timeScale().fitContent();
-  }
-
-  function goLive() {
-    if (!chart) return;
-    chart.timeScale().scrollToRealTime();
-  }
-
+  function fitChart() { if (chart) chart.timeScale().fitContent(); }
+  function goLive() { if (chart) chart.timeScale().scrollToRealTime(); }
   function resizeChart() {
     if (!chart) return;
     let el = document.getElementById('chart');
@@ -404,66 +373,41 @@
     chart.resize(el.clientWidth, h);
   }
   window.addEventListener('resize', resizeChart);
-  window.addEventListener('orientationchange', () => {
-    setTimeout(resizeChart, 300);
-  });
+  window.addEventListener('orientationchange', () => { setTimeout(resizeChart, 300); });
 
   async function register() {
     let name = document.getElementById('authName').value.trim();
     let email = document.getElementById('authEmail').value.trim();
     let password = document.getElementById('authPass').value;
-    let r = await fetch(BASE + '/api/register', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, email, password })
-    });
+    let r = await fetch(BASE + '/api/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, email, password }) });
     let d = await r.json();
     if (!r.ok) return document.getElementById('authMsg').innerText = d.message;
     token = d.token;
     localStorage.setItem('nano_token', token);
     showMain();
   }
-
   async function login() {
     let email = document.getElementById('authEmail').value.trim();
     let password = document.getElementById('authPass').value;
-    let r = await fetch(BASE + '/api/login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password })
-    });
+    let r = await fetch(BASE + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password }) });
     let d = await r.json();
     if (!r.ok) return document.getElementById('authMsg').innerText = d.message;
     token = d.token;
     localStorage.setItem('nano_token', token);
     showMain();
   }
-
-  function logout() {
-    localStorage.removeItem('nano_token');
-    location.reload();
-  }
+  function logout() { localStorage.removeItem('nano_token'); location.reload(); }
 
   function showMain() {
     document.getElementById('authScreen').style.display = 'none';
     document.getElementById('mainScreen').style.display = 'block';
     buildWatch();
     initChart();
-    document.querySelectorAll('.tf button').forEach(b => {
-      b.classList.toggle('active', b.dataset.tf === tf);
-    });
+    document.querySelectorAll('.tf button').forEach(b => { b.classList.toggle('active', b.dataset.tf === tf); });
     selectSymbol(cur);
     syncFull();
-    // LOW BANDWIDTH: sync balance/trades only every 30s, NOT every second
-    // Price ticks are local, 0 network
-    setInterval(() => {
-      if (document.hidden) return;
-      syncLite();
-    }, 30000);
-    // Also sync when tab becomes visible again
-    document.addEventListener('visibilitychange', () => {
-      if (!document.hidden) syncLite();
-    });
+    setInterval(() => { if (!document.hidden) syncLite(); }, 30000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) syncLite(); });
   }
 
   function initChart() {
@@ -475,29 +419,15 @@
     chart = LightweightCharts.createChart(el, {
       layout: { background: { color: '#151a22' }, textColor: '#e6edf3' },
       grid: { vertLines: { color: '#232b36' }, horzLines: { color: '#232b36' } },
-      width: el.clientWidth || 600,
-      height: h,
+      width: el.clientWidth || 600, height: h,
       handleScroll: { mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: true },
       handleScale: { axisPressedMouseMove: true, mouseWheel: true, pinch: true },
       timeScale: { timeVisible: true, secondsVisible: false, rightOffset: 8, barSpacing: 10 },
       crosshair: { mode: 1 },
       rightPriceScale: { autoScale: true, scaleMargins: { top: 0.1, bottom: 0.1 } }
     });
-    series = chart.addCandlestickSeries({
-      upColor: '#0ecb81',
-      downColor: '#f6465d',
-      wickUpColor: '#0ecb81',
-      wickDownColor: '#f6465d',
-      priceFormat: priceFmt(cur),
-      priceLineVisible: true,
-      lastValueVisible: true
-    });
-    smaSeries = chart.addLineSeries({
-      color: '#f0b90b',
-      lineWidth: 2,
-      priceLineVisible: false,
-      lastValueVisible: false
-    });
+    series = chart.addCandlestickSeries({ upColor: '#0ecb81', downColor: '#f6465d', wickUpColor: '#0ecb81', wickDownColor: '#f6465d', priceFormat: priceFmt(cur), priceLineVisible: true, lastValueVisible: true });
+    smaSeries = chart.addLineSeries({ color: '#f0b90b', lineWidth: 2, priceLineVisible: false, lastValueVisible: false });
     new ResizeObserver(() => { resizeChart(); }).observe(el);
   }
 
@@ -505,54 +435,42 @@
     if (!candles || candles.length < 20) return;
     let last = candles[candles.length - 1];
     let sma = 0;
-    for (let i = candles.length - 20; i < candles.length; i++) {
-      sma += candles[i].close;
-    }
+    for (let i = candles.length - 20; i < candles.length; i++) sma += candles[i].close;
     sma /= 20;
     let first = candles[candles.length - 20].close;
     let ch = (last.close - first) / first * 100;
     let badge = document.getElementById('trendBadge');
     let learn = document.getElementById('learnBox');
     if (last.close > sma && ch > 0.02) {
-      badge.className = 'trend-badge trend-up';
-      badge.innerText = '▲ UPTREND - Buyers Strong';
+      badge.className = 'trend-badge trend-up'; badge.innerText = '▲ UPTREND - Buyers Strong';
       learn.innerHTML = '<b>Learn:</b> Price ABOVE yellow SMA, going UP. Buyers winning.';
     } else if (last.close < sma && ch < -0.02) {
-      badge.className = 'trend-badge trend-down';
-      badge.innerText = '▼ DOWNTREND - Sellers Strong';
+      badge.className = 'trend-badge trend-down'; badge.innerText = '▼ DOWNTREND - Sellers Strong';
       learn.innerHTML = '<b>Learn:</b> Price BELOW yellow SMA, going DOWN. Sellers winning.';
     } else {
-      badge.className = 'trend-badge trend-side';
-      badge.innerText = '◐ SIDEWAYS - Wait';
+      badge.className = 'trend-badge trend-side'; badge.innerText = '◐ SIDEWAYS - Wait';
       learn.innerHTML = '<b>Learn:</b> Price sideways around yellow line. Smart traders WAIT.';
     }
     let smaData = [];
     for (let i = 19; i < candles.length; i++) {
       let s = 0;
-      for (let j = i - 19; j <= i; j++) {
-        s += candles[j].close;
-      }
+      for (let j = i - 19; j <= i; j++) s += candles[j].close;
       smaData.push({ time: candles[i].time, value: s / 20 });
     }
     smaSeries.setData(smaData);
   }
 
-  // CANDLES: fetch ONCE per symbol+tf, cache 5 min. No polling.
   async function loadCandles(sym, force) {
     if (!series) return;
     let key = sym + '_' + tf;
     let now = Date.now();
-    // Use cache if fresh and not forced
     if (!force && candleCache[key] && (now - candleCacheTime[key] < 5 * 60 * 1000)) {
       let clean = candleCache[key];
       series.applyOptions({ priceFormat: priceFmt(sym) });
       series.setData(clean);
       if (clean.length) {
         lastCandle = { ...clean[clean.length - 1] };
-        if (prices[sym] === undefined) {
-          prices[sym] = roundPrice(sym, lastCandle.close);
-          lastRealPrice[sym] = prices[sym];
-        }
+        if (prices[sym] === undefined) { prices[sym] = roundPrice(sym, lastCandle.close); lastRealPrice[sym] = prices[sym]; }
         document.getElementById('candleInfo').innerText = 'REAL ' + (SYM[sym]?.name || sym) + ' - ' + clean.length + ' candles - ' + tf + ' - Cached';
         chart.timeScale().fitContent();
         updateLearn(clean);
@@ -566,10 +484,7 @@
       let r = await fetch(BASE + `/api/candles/${sym}?timeframe=${tf}`, { headers: authHeaders() });
       let data = await r.json();
       if (my !== loadId || sym !== cur) return;
-      let clean = data
-        .filter(c => c && c.time)
-        .sort((a, b) => a.time - b.time)
-        .filter((c, i, a) => i === 0 || c.time !== a[i - 1].time);
+      let clean = data.filter(c => c && c.time).sort((a, b) => a.time - b.time).filter((c, i, a) => i === 0 || c.time !== a[i - 1].time);
       candleCache[key] = clean;
       candleCacheTime[key] = Date.now();
       series.applyOptions({ priceFormat: priceFmt(sym) });
@@ -583,9 +498,7 @@
         updateLearn(clean);
         drawLines();
       }
-    } catch (e) {
-      console.log('Candles failed', e);
-    }
+    } catch (e) { console.log('Candles failed', e); }
   }
 
   async function selectSymbol(sym) {
@@ -593,9 +506,7 @@
     localStorage.setItem('wb_symbol', sym);
     loadId++;
     document.getElementById('symName').innerText = SYM[sym]?.name || sym;
-    document.querySelectorAll('.witem').forEach(e => {
-      e.classList.toggle('active', e.dataset.sym === sym);
-    });
+    document.querySelectorAll('.witem').forEach(e => { e.classList.toggle('active', e.dataset.sym === sym); });
     lastCandle = null;
     if (series) series.setData([]);
     await loadCandles(sym, false);
@@ -617,53 +528,32 @@
 
   function drawLines() {
     if (!series) return;
-    priceLines.forEach(l => {
-      try { series.removePriceLine(l); } catch (e) {}
-    });
+    priceLines.forEach(l => { try { series.removePriceLine(l); } catch (e) {} });
     priceLines = [];
     openLocal.filter(t => t.symbol === cur).forEach(t => {
       let openP = roundPrice(t.symbol, t.openPrice);
-      if (openP) {
-        priceLines.push(series.createPriceLine({
-          price: openP,
-          color: '#f0b90b',
-          lineWidth: 1,
-          title: 'OPEN ' + t.type
-        }));
-      }
-      if (t.stopLoss) {
-        priceLines.push(series.createPriceLine({
-          price: roundPrice(t.symbol, t.stopLoss),
-          color: '#f6465d',
-          lineWidth: 1,
-          lineStyle: 2,
-          title: 'SL -$' + p2d(t.symbol, t.type, t.lot, t.openPrice, t.stopLoss).toFixed(2)
-        }));
-      }
-      if (t.takeProfit) {
-        priceLines.push(series.createPriceLine({
-          price: roundPrice(t.symbol, t.takeProfit),
-          color: '#0ecb81',
-          lineWidth: 1,
-          lineStyle: 2,
-          title: 'TP +$' + p2d(t.symbol, t.type, t.lot, t.openPrice, t.takeProfit).toFixed(2)
-        }));
-      }
+      if (openP) priceLines.push(series.createPriceLine({ price: openP, color: '#f0b90b', lineWidth: 1, title: 'OPEN ' + t.type }));
+      if (t.stopLoss) priceLines.push(series.createPriceLine({ price: roundPrice(t.symbol, t.stopLoss), color: '#f6465d', lineWidth: 1, lineStyle: 2, title: 'SL -$' + p2d(t.symbol, t.type, t.lot, t.openPrice, t.stopLoss).toFixed(2) }));
+      if (t.takeProfit) priceLines.push(series.createPriceLine({ price: roundPrice(t.symbol, t.takeProfit), color: '#0ecb81', lineWidth: 1, lineStyle: 2, title: 'TP +$' + p2d(t.symbol, t.type, t.lot, t.openPrice, t.takeProfit).toFixed(2) }));
     });
   }
 
-  // MT5 LIVE TICK - 0 NETWORK. Runs every 250ms in browser only.
+  // MT5 LIVE TICK - UP AND DOWN, NOT RANDOM FLAT
+  // Keeps a trend for 15-30 ticks, then reverses - like real market
   function liveTick() {
     for (let sym of ORDER) {
       if (prices[sym] === undefined) continue;
+      if (trendStepsLeft[sym] === undefined || trendStepsLeft[sym] <= 0) {
+        trendDir[sym] = Math.random() > 0.5 ? 1 : -1;
+        trendStepsLeft[sym] = 15 + Math.floor(Math.random() * 20);
+      }
+      trendStepsLeft[sym]--;
       let tick = tickSizeFor(sym);
-      let step = (Math.random() - 0.5) * tick * 2;
-      // Gentle pull to backend anchor so it does not drift forever
+      // Trend step + small noise = up and down, but with direction
+      let step = trendDir[sym] * tick * (0.5 + Math.random() * 0.8) + (Math.random() - 0.5) * tick * 0.5;
       if (lastRealPrice[sym] !== undefined) {
         let gap = lastRealPrice[sym] - prices[sym];
-        if (Math.abs(gap) > tick * 10) {
-          step += gap * 0.02;
-        }
+        if (Math.abs(gap) > tick * 50) step += gap * 0.02;
       }
       prices[sym] = roundPrice(sym, prices[sym] + step);
     }
@@ -696,18 +586,13 @@
       t.profit = calcProfit(t.symbol, t.type, t.lot, t.openPrice, p);
       fl += t.profit;
       let el3 = document.getElementById('prof-' + t._id);
-      if (el3) {
-        el3.innerText = fp(t.profit, t.lot);
-        el3.style.color = t.profit >= 0 ? '#0ecb81' : '#f6465d';
-      }
+      if (el3) { el3.innerText = fp(t.profit, t.lot); el3.style.color = t.profit >= 0 ? '#0ecb81' : '#f6465d'; }
       let ne = document.getElementById('now-' + t._id);
       if (ne) ne.innerText = p.toFixed(dec(t.symbol));
     });
     document.getElementById('floating').innerText = m2(fl);
     document.getElementById('floating').style.color = fl >= 0 ? '#0ecb81' : '#f6465d';
     document.getElementById('equity').innerText = m2(myBalance + fl);
-
-    // TP / SL checked locally, only 1 fetch when it hits
     for (let t of [...openLocal]) {
       if (String(t._id).startsWith('temp-')) continue;
       if (closingIds.has(t._id)) continue;
@@ -729,33 +614,19 @@
             alert(hit + ' Hit! Profit: ' + fp(d.trade?.profit ?? calcProfit(t.symbol, t.type, t.lot, t.openPrice, p), t.lot));
             closingIds.delete(t._id);
             openLocal = openLocal.filter(x => x._id !== t._id);
-            renderOpen();
-            drawLines();
-            syncFull();
+            renderOpen(); drawLines(); syncFull();
           })
           .catch(() => closingIds.delete(t._id));
       }
     }
-
-    // New candle? Only when timeframe closes, refetch once
     let nowSec = Math.floor(Date.now() / 1000);
     let tfSec = { '1m': 60, '5m': 300, '15m': 900, '30m': 1800, '1h': 3600, '4h': 14400, '1d': 86400 }[tf];
-    if (lastCandle && Math.floor(nowSec / tfSec) * tfSec > lastCandle.time) {
-      loadCandles(cur, true);
-    }
+    if (lastCandle && Math.floor(nowSec / tfSec) * tfSec > lastCandle.time) loadCandles(cur, true);
   }
   setInterval(liveTick, 250);
 
-  function getLot() {
-    return parseFloat(document.getElementById('lotSel').value);
-  }
-
-  function setRR(a, b) {
-    document.getElementById('riskD').value = a;
-    document.getElementById('rewD').value = b;
-    updatePreview();
-  }
-
+  function getLot() { return parseFloat(document.getElementById('lotSel').value); }
+  function setRR(a, b) { document.getElementById('riskD').value = a; document.getElementById('rewD').value = b; updatePreview(); }
   function updatePreview() {
     let risk = parseFloat(document.getElementById('riskD').value);
     let rew = parseFloat(document.getElementById('rewD').value);
@@ -771,19 +642,13 @@
     if (risk || rew) {
       let slP = parseFloat(document.getElementById('slIn').value);
       let tpP = parseFloat(document.getElementById('tpIn').value);
-      document.getElementById('preview').innerText =
-        `BUY: Lose $${(risk || 0).toFixed(2)} -> SL ${slP || '-'} | Win $${(rew || 0).toFixed(2)} -> TP ${tpP || '-'}`;
+      document.getElementById('preview').innerText = `BUY: Lose $${(risk || 0).toFixed(2)} -> SL ${slP || '-'} | Win $${(rew || 0).toFixed(2)} -> TP ${tpP || '-'}`;
     }
   }
-
   document.addEventListener('input', e => {
-    if (['riskD', 'rewD', 'lotSel'].includes(e.target.id)) {
-      updatePreview();
-    }
+    if (['riskD', 'rewD', 'lotSel'].includes(e.target.id)) updatePreview();
     if (['slIn', 'tpIn'].includes(e.target.id)) {
-      let lot = getLot();
-      let price = prices[cur];
-      if (!price) return;
+      let lot = getLot(); let price = prices[cur]; if (!price) return;
       let slP = parseFloat(document.getElementById('slIn').value);
       let tpP = parseFloat(document.getElementById('tpIn').value);
       if (slP) document.getElementById('riskD').value = p2d(cur, 'BUY', lot, price, slP).toFixed(2);
@@ -800,63 +665,30 @@
     if (!price) return alert('Wait for price');
     let risk = parseFloat(document.getElementById('riskD').value);
     let rew = parseFloat(document.getElementById('rewD').value);
-    let sl = null;
-    let tp = null;
-    if (document.getElementById('slIn').value) {
-      sl = parseFloat(document.getElementById('slIn').value);
-    } else if (risk > 0) {
-      sl = d2p(cur, type, lot, price, risk, true);
-    }
-    if (document.getElementById('tpIn').value) {
-      tp = parseFloat(document.getElementById('tpIn').value);
-    } else if (rew > 0) {
-      tp = d2p(cur, type, lot, price, rew, false);
-    }
+    let sl = null; let tp = null;
+    if (document.getElementById('slIn').value) sl = parseFloat(document.getElementById('slIn').value);
+    else if (risk > 0) sl = d2p(cur, type, lot, price, risk, true);
+    if (document.getElementById('tpIn').value) tp = parseFloat(document.getElementById('tpIn').value);
+    else if (rew > 0) tp = d2p(cur, type, lot, price, rew, false);
     if (sl) risk = p2d(cur, type, lot, price, sl);
     if (tp) rew = p2d(cur, type, lot, price, tp);
-    if (sl && ((type === 'BUY' && sl >= price) || (type === 'SELL' && sl <= price))) {
-      return alert('SL wrong side');
-    }
-    if (tp && ((type === 'BUY' && tp <= price) || (type === 'SELL' && tp >= price))) {
-      return alert('TP wrong side');
-    }
+    if (sl && ((type === 'BUY' && sl >= price) || (type === 'SELL' && sl <= price))) return alert('SL wrong side');
+    if (tp && ((type === 'BUY' && tp <= price) || (type === 'SELL' && tp >= price))) return alert('TP wrong side');
     let tid = 'temp-' + Date.now();
     openLocal.unshift({ _id: tid, symbol: cur, type, lot, openPrice: price, profit: 0, stopLoss: sl, takeProfit: tp });
-    renderOpen();
-    drawLines();
+    renderOpen(); drawLines();
     try {
-      let r = await fetch(BASE + '/api/trade/open', {
-        method: 'POST',
-        headers: headers(),
-        body: JSON.stringify({ symbol: cur, type, lot, stopLoss: sl, takeProfit: tp })
-      });
+      let r = await fetch(BASE + '/api/trade/open', { method: 'POST', headers: headers(), body: JSON.stringify({ symbol: cur, type, lot, stopLoss: sl, takeProfit: tp }) });
       let d = await r.json();
-      if (!r.ok) {
-        openLocal = openLocal.filter(t => t._id !== tid);
-        renderOpen();
-        return alert(d.message);
-      }
+      if (!r.ok) { openLocal = openLocal.filter(t => t._id !== tid); renderOpen(); return alert(d.message); }
       openLocal = openLocal.filter(t => t._id !== tid);
       if (d.trade && !openLocal.find(t => String(t._id) === String(d.trade._id))) {
-        openLocal.unshift({
-          _id: d.trade._id,
-          symbol: d.trade.symbol,
-          type: d.trade.type,
-          lot: d.trade.lot,
-          openPrice: roundPrice(d.trade.symbol, d.trade.openPrice),
-          profit: 0,
-          stopLoss: d.trade.stopLoss ? roundPrice(d.trade.symbol, d.trade.stopLoss) : null,
-          takeProfit: d.trade.takeProfit ? roundPrice(d.trade.symbol, d.trade.takeProfit) : null
-        });
+        openLocal.unshift({ _id: d.trade._id, symbol: d.trade.symbol, type: d.trade.type, lot: d.trade.lot, openPrice: roundPrice(d.trade.symbol, d.trade.openPrice), profit: 0, stopLoss: d.trade.stopLoss ? roundPrice(d.trade.symbol, d.trade.stopLoss) : null, takeProfit: d.trade.takeProfit ? roundPrice(d.trade.symbol, d.trade.takeProfit) : null });
       }
-      renderOpen();
-      drawLines();
+      renderOpen(); drawLines();
       document.getElementById('msg').innerText = `Trade Executed! ${type} ${cur} - Lose $${(risk || 0).toFixed(2)} / Win $${(rew || 0).toFixed(2)}`;
       syncFull();
-    } catch (e) {
-      openLocal = openLocal.filter(t => t._id !== tid);
-      renderOpen();
-    }
+    } catch (e) { openLocal = openLocal.filter(t => t._id !== tid); renderOpen(); }
   }
 
   async function closeTrade(id) {
@@ -865,21 +697,12 @@
     try {
       let r = await fetch(BASE + `/api/trade/close/${id}`, { method: 'POST', headers: headers() });
       let d = await r.json();
-      if (!r.ok) {
-        closingIds.delete(id);
-        return alert(d.message);
-      }
+      if (!r.ok) { closingIds.delete(id); return alert(d.message); }
       let closedLot = d.trade?.lot || 0.01;
       document.getElementById('msg').innerText = `Closed! Profit: ${fp(d.trade?.profit || 0, closedLot)} - Added to Balance`;
       openLocal = openLocal.filter(x => String(x._id) !== String(id));
-      renderOpen();
-      drawLines();
-      syncFull();
-    } catch (e) {
-      syncFull();
-    } finally {
-      closingIds.delete(id);
-    }
+      renderOpen(); drawLines(); syncFull();
+    } catch (e) { syncFull(); } finally { closingIds.delete(id); }
   }
 
   function openEdit(id) {
@@ -893,16 +716,10 @@
     document.getElementById('eTP').value = t.takeProfit ? roundPrice(t.symbol, t.takeProfit) : '';
     document.getElementById('editModal').style.display = 'flex';
   }
-
-  function hideEdit() {
-    document.getElementById('editModal').style.display = 'none';
-    editId = null;
-  }
-
+  function hideEdit() { document.getElementById('editModal').style.display = 'none'; editId = null; }
   document.addEventListener('input', e => {
     if (e.target.id === 'eRisk' || e.target.id === 'eRew') {
-      let t = openLocal.find(x => String(x._id) === String(editId));
-      if (!t) return;
+      let t = openLocal.find(x => String(x._id) === String(editId)); if (!t) return;
       let risk = parseFloat(document.getElementById('eRisk').value);
       let rew = parseFloat(document.getElementById('eRew').value);
       let price = prices[t.symbol] || t.openPrice;
@@ -911,215 +728,90 @@
       document.getElementById('ePrev').innerText = `Lose $${risk || 0} / Win $${rew || 0}`;
     }
   });
-
   async function saveEdit() {
     if (!editId) return;
     let sl = document.getElementById('eSL').value;
     let tp = document.getElementById('eTP').value;
-    let id = editId;
-    hideEdit();
-    let r = await fetch(BASE + `/api/trade/update/${id}`, {
-      method: 'PUT',
-      headers: headers(),
-      body: JSON.stringify({
-        stopLoss: sl === '' ? null : parseFloat(sl),
-        takeProfit: tp === '' ? null : parseFloat(tp)
-      })
-    });
+    let id = editId; hideEdit();
+    let r = await fetch(BASE + `/api/trade/update/${id}`, { method: 'PUT', headers: headers(), body: JSON.stringify({ stopLoss: sl === '' ? null : parseFloat(sl), takeProfit: tp === '' ? null : parseFloat(tp) }) });
     let d = await r.json();
     if (!r.ok) return alert(d.message);
-    alert('TP/SL Updated!');
-    syncFull();
+    alert('TP/SL Updated!'); syncFull();
   }
-
-  function showDeposit() {
-    document.getElementById('depositModal').style.display = 'flex';
-  }
-
-  function hideDeposit() {
-    document.getElementById('depositModal').style.display = 'none';
-  }
-
+  function showDeposit() { document.getElementById('depositModal').style.display = 'flex'; }
+  function hideDeposit() { document.getElementById('depositModal').style.display = 'none'; }
   async function doDepositCustom() {
-    let a = parseFloat(document.getElementById('depAmt').value);
-    if (!a) return alert('Min $5');
-    let r = await fetch(BASE + '/api/deposit', {
-      method: 'POST',
-      headers: headers(),
-      body: JSON.stringify({ amount: a })
-    });
-    let d = await r.json();
-    alert(d.message);
-    hideDeposit();
-    syncFull();
+    let a = parseFloat(document.getElementById('depAmt').value); if (!a) return alert('Min $5');
+    let r = await fetch(BASE + '/api/deposit', { method: 'POST', headers: headers(), body: JSON.stringify({ amount: a }) });
+    let d = await r.json(); alert(d.message); hideDeposit(); syncFull();
   }
-
-  function showWithdraw() {
-    document.getElementById('withdrawModal').style.display = 'flex';
-  }
-
-  function hideWithdraw() {
-    document.getElementById('withdrawModal').style.display = 'none';
-  }
-
+  function showWithdraw() { document.getElementById('withdrawModal').style.display = 'flex'; }
+  function hideWithdraw() { document.getElementById('withdrawModal').style.display = 'none'; }
   async function doWithdrawCustom() {
-    let a = parseFloat(document.getElementById('wdAmt').value);
-    if (!a) return;
-    let r = await fetch(BASE + '/api/withdraw', {
-      method: 'POST',
-      headers: headers(),
-      body: JSON.stringify({ amount: a })
-    });
-    let d = await r.json();
-    alert(d.message);
-    hideWithdraw();
-    syncFull();
+    let a = parseFloat(document.getElementById('wdAmt').value); if (!a) return;
+    let r = await fetch(BASE + '/api/withdraw', { method: 'POST', headers: headers(), body: JSON.stringify({ amount: a }) });
+    let d = await r.json(); alert(d.message); hideWithdraw(); syncFull();
   }
 
-  // Full sync - only on login, open/close trade, or manual
   async function syncFull() {
     if (!token) return;
     try {
       let r = await fetch(BASE + '/api/dashboard', { headers: authHeaders() });
       let d = await r.json();
       if (d.prices) {
-        for (let k in d.prices) {
-          let real = roundPrice(k, d.prices[k]);
-          lastRealPrice[k] = real;
-          if (prices[k] === undefined) {
-            prices[k] = real;
-          }
-        }
-        myBalance = d.balance;
-        lastSyncAt = Date.now();
-        let seen = new Set();
-        openLocal = [];
+        for (let k in d.prices) { let real = roundPrice(k, d.prices[k]); lastRealPrice[k] = real; if (prices[k] === undefined) prices[k] = real; }
+        myBalance = d.balance; lastSyncAt = Date.now();
+        let seen = new Set(); openLocal = [];
         d.openTrades.forEach(t => {
-          let id = String(t._id);
-          if (seen.has(id)) return;
-          seen.add(id);
-          openLocal.push({
-            _id: t._id,
-            symbol: t.symbol,
-            type: t.type,
-            lot: t.lot,
-            openPrice: roundPrice(t.symbol, t.openPrice),
-            profit: t.profit,
-            stopLoss: t.stopLoss ? roundPrice(t.symbol, t.stopLoss) : null,
-            takeProfit: t.takeProfit ? roundPrice(t.symbol, t.takeProfit) : null
-          });
+          let id = String(t._id); if (seen.has(id)) return; seen.add(id);
+          openLocal.push({ _id: t._id, symbol: t.symbol, type: t.type, lot: t.lot, openPrice: roundPrice(t.symbol, t.openPrice), profit: t.profit, stopLoss: t.stopLoss ? roundPrice(t.symbol, t.stopLoss) : null, takeProfit: t.takeProfit ? roundPrice(t.symbol, t.takeProfit) : null });
         });
         document.getElementById('balance').innerText = m2(d.balance);
-        renderOpen();
-        drawLines();
-        document.getElementById('history').innerHTML = !d.history.length
-          ? '<p style="color:#8b98a9">No history</p>'
-          : d.history.map(t => `
-            <div class="trow" style="cursor:default">
-              <b>${t.symbol} ${t.type} ${t.lot} lot</b>
-              <span>${roundPrice(t.symbol, t.openPrice).toFixed(dec(t.symbol))} → ${roundPrice(t.symbol, t.closePrice).toFixed(dec(t.symbol))}</span>
-              <b style="color:${t.profit >= 0 ? '#0ecb81' : '#f6465d'}">${fp(t.profit, t.lot)}</b>
-            </div>
-          `).join('');
+        renderOpen(); drawLines();
+        document.getElementById('history').innerHTML = !d.history.length ? '<p style="color:#8b98a9">No history</p>' : d.history.map(t => `<div class="trow" style="cursor:default"><b>${t.symbol} ${t.type} ${t.lot} lot</b><span>${roundPrice(t.symbol, t.openPrice).toFixed(dec(t.symbol))} → ${roundPrice(t.symbol, t.closePrice).toFixed(dec(t.symbol))}</span><b style="color:${t.profit >= 0 ? '#0ecb81' : '#f6465d'}">${fp(t.profit, t.lot)}</b></div>`).join('');
         let dr = await fetch(BASE + '/api/history/daily', { headers: authHeaders() });
         let dd = await dr.json();
-        if (!dd.message) {
-          document.getElementById('todayPnL').innerText = m2(dd.todayProfit);
-        }
+        if (!dd.message) document.getElementById('todayPnL').innerText = m2(dd.todayProfit);
       }
     } catch (e) {}
   }
 
-  // Light sync - every 30s only, tiny payload, no prices for all symbols
   async function syncLite() {
     if (!token || document.hidden) return;
-    // Skip if we just synced
     if (Date.now() - lastSyncAt < 25000) return;
     try {
       let r = await fetch(BASE + '/api/sync-lite', { headers: authHeaders() });
       let d = await r.json();
       if (d.p) {
-        for (let k in d.p) {
-          lastRealPrice[k] = roundPrice(k, d.p[k]);
-          if (prices[k] === undefined) {
-            prices[k] = lastRealPrice[k];
-          }
-        }
-        myBalance = d.b;
-        lastSyncAt = Date.now();
+        for (let k in d.p) { lastRealPrice[k] = roundPrice(k, d.p[k]); if (prices[k] === undefined) prices[k] = lastRealPrice[k]; }
+        myBalance = d.b; lastSyncAt = Date.now();
         document.getElementById('balance').innerText = m2(d.b);
-        let seen = new Set();
-        let nt = [];
+        let seen = new Set(); let nt = [];
         d.o.forEach(t => {
-          let id = String(t._id);
-          if (seen.has(id)) return;
-          seen.add(id);
-          nt.push({
-            _id: t._id,
-            symbol: t.s,
-            type: t.t,
-            lot: t.l,
-            openPrice: roundPrice(t.s, t.o),
-            profit: t.p,
-            stopLoss: t.sl ? roundPrice(t.s, t.sl) : null,
-            takeProfit: t.tp ? roundPrice(t.s, t.tp) : null
-          });
+          let id = String(t._id); if (seen.has(id)) return; seen.add(id);
+          nt.push({ _id: t._id, symbol: t.s, type: t.t, lot: t.l, openPrice: roundPrice(t.s, t.o), profit: t.p, stopLoss: t.sl ? roundPrice(t.s, t.sl) : null, takeProfit: t.tp ? roundPrice(t.s, t.tp) : null });
         });
         let oldIds = openLocal.filter(x => !String(x._id).startsWith('temp-')).map(x => String(x._id)).sort().join(',');
         let newIds = nt.map(x => String(x._id)).sort().join(',');
-        if (oldIds !== newIds) {
-          openLocal = nt;
-          renderOpen();
-          drawLines();
-          syncFull();
-        } else {
-          openLocal = nt;
-        }
+        if (oldIds !== newIds) { openLocal = nt; renderOpen(); drawLines(); syncFull(); } else { openLocal = nt; }
       }
     } catch (e) {}
   }
 
   function renderOpen() {
     let div = document.getElementById('openTrades');
-    let seen = new Set();
-    let uniq = [];
-    openLocal.forEach(t => {
-      let id = String(t._id);
-      if (seen.has(id)) return;
-      seen.add(id);
-      uniq.push(t);
-    });
+    let seen = new Set(); let uniq = [];
+    openLocal.forEach(t => { let id = String(t._id); if (seen.has(id)) return; seen.add(id); uniq.push(t); });
     openLocal = uniq;
-    if (!openLocal.length) {
-      div.innerHTML = '<p style="color:#8b98a9">No open trades yet.</p>';
-      return;
-    }
+    if (!openLocal.length) { div.innerHTML = '<p style="color:#8b98a9">No open trades yet.</p>'; return; }
     div.innerHTML = openLocal.map(t => {
       let curP = prices[t.symbol] || t.openPrice;
-      let sl = t.stopLoss
-        ? `SL: ${roundPrice(t.symbol, t.stopLoss).toFixed(dec(t.symbol))} (Lose $${p2d(t.symbol, t.type, t.lot, t.openPrice, t.stopLoss).toFixed(2)})`
-        : 'SL: -';
-      let tp = t.takeProfit
-        ? `TP: ${roundPrice(t.symbol, t.takeProfit).toFixed(dec(t.symbol))} (Win $${p2d(t.symbol, t.type, t.lot, t.openPrice, t.takeProfit).toFixed(2)})`
-        : 'TP: -';
-      return `
-        <div class="trow" onclick="openEdit('${t._id}')">
-          <div>
-            <b>${t.symbol} ${t.type} ${t.lot} lot</b><br>
-            <span class="badge">${sl}</span>
-            <span class="badge">${tp}</span>
-          </div>
-          <span>Open: ${roundPrice(t.symbol, t.openPrice).toFixed(dec(t.symbol))} → Now: <span id="now-${t._id}">${curP.toFixed(dec(t.symbol))}</span></span>
-          <span>Profit: <span id="prof-${t._id}">${fp(t.profit || 0, t.lot)}</span></span>
-          <button onclick="event.stopPropagation(); closeTrade('${t._id}')">Close</button>
-        </div>
-      `;
+      let sl = t.stopLoss ? `SL: ${roundPrice(t.symbol, t.stopLoss).toFixed(dec(t.symbol))} (Lose $${p2d(t.symbol, t.type, t.lot, t.openPrice, t.stopLoss).toFixed(2)})` : 'SL: -';
+      let tp = t.takeProfit ? `TP: ${roundPrice(t.symbol, t.takeProfit).toFixed(dec(t.symbol))} (Win $${p2d(t.symbol, t.type, t.lot, t.openPrice, t.takeProfit).toFixed(2)})` : 'TP: -';
+      return `<div class="trow" onclick="openEdit('${t._id}')"><div><b>${t.symbol} ${t.type} ${t.lot} lot</b><br><span class="badge">${sl}</span><span class="badge">${tp}</span></div><span>Open: ${roundPrice(t.symbol, t.openPrice).toFixed(dec(t.symbol))} → Now: <span id="now-${t._id}">${curP.toFixed(dec(t.symbol))}</span></span><span>Profit: <span id="prof-${t._id}">${fp(t.profit || 0, t.lot)}</span></span><button onclick="event.stopPropagation(); closeTrade('${t._id}')">Close</button></div>`;
     }).join('');
   }
-
-  if (token) {
-    showMain();
-  }
+  if (token) showMain();
 </script>
 </body>
 </html>
