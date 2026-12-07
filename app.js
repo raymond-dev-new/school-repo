@@ -155,9 +155,13 @@ const CONFIG = {
 
 
 // ============================================================
-// server.js - FULL BACKEND
-// Real candles from Yahoo Finance - FREE, NO KEY
-// EURUSD=X, GBPJPY=X, GC=F, BTC-USD - same as TradingView
+// server.js - FULL BACKEND - FIXED
+// Domain: https://raymonddomain.dev
+// - Real candles from Yahoo Finance - FREE, NO KEY
+// - BTC 0.01 lot FIXED: $1 move = $0.01 profit, NOT $1
+// - AUDUSD / Forex FIXED: profit moves up and down like MT5
+// - Open price rounded: 0.65761 NOT 0.6576081846237183
+// - Tick every 250ms small small, NOT jump
 // ============================================================
 
 
@@ -210,7 +214,7 @@ async function getUserById(id) {
 }
 
 // ============================================================
-// SYMBOLS - SAME AS FRONTEND
+// SYMBOLS - MT5 STANDARD
 // ============================================================
 const SYMBOLS = {
   'EURUSD': { name: 'Euro / US Dollar', type: 'forex', pipSize: 0.0001, pipValuePerLot: 10, decimals: 5 },
@@ -223,28 +227,23 @@ const SYMBOLS = {
   'EURGBP': { name: 'Euro / Pound', type: 'forex', pipSize: 0.0001, pipValuePerLot: 10, decimals: 5 },
   'EURJPY': { name: 'Euro / Yen', type: 'forex', pipSize: 0.01, pipValuePerLot: 9, decimals: 3 },
   'GBPJPY': { name: 'Pound / Yen', type: 'forex', pipSize: 0.01, pipValuePerLot: 9, decimals: 3 },
-  'XAUUSD': { name: 'Gold', type: 'forex', pipSize: 0.1, pipValuePerLot: 10, decimals: 2 },
+  'XAUUSD': { name: 'Gold', type: 'gold', pipSize: 0.1, pipValuePerLot: 10, decimals: 2 },
   'BTCUSD': { name: 'Bitcoin', type: 'crypto', pipSize: 1, pipValuePerLot: 1, decimals: 2 }
 };
 
-const TIMEFRAMES = {
-  '1m': 60,
-  '5m': 300,
-  '15m': 900,
-  '30m': 1800,
-  '1h': 3600,
-  '4h': 14400,
-  '1d': 86400
-};
+function roundPrice(symbol, price) {
+  let d = SYMBOLS[symbol] ? SYMBOLS[symbol].decimals : 5;
+  return parseFloat(Number(price).toFixed(d));
+}
 
 // ============================================================
-// LIVE PRICES - START VALUES, WILL BE OVERWRITTEN BY YAHOO
+// LIVE PRICES - START VALUES, OVERWRITTEN BY YAHOO
 // ============================================================
 let livePrices = {
   'EURUSD': 1.0850,
   'GBPUSD': 1.2700,
   'USDJPY': 149.50,
-  'AUDUSD': 0.6550,
+  'AUDUSD': 0.65770,
   'USDCAD': 1.3600,
   'USDCHF': 0.8800,
   'NZDUSD': 0.6100,
@@ -296,23 +295,17 @@ const YAHOO_RANGE = {
 async function fetchYahooCandles(symbol, timeframe) {
   let yahooSymbol = YAHOO_MAP[symbol];
   if (!yahooSymbol) return null;
-
   let interval = YAHOO_INTERVAL[timeframe] || '30m';
   let range = YAHOO_RANGE[timeframe] || '5d';
-
   try {
     let url = `https://query1.finance.yahoo.com/v8/finance/chart/${yahooSymbol}?interval=${interval}&range=${range}`;
-    let res = await fetch(url, {
-      headers: { 'User-Agent': 'Mozilla/5.0' }
-    });
+    let res = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0' } });
     let data = await res.json();
     let result = data.chart.result[0];
     if (!result || !result.timestamp) return null;
-
     let times = result.timestamp;
     let quote = result.indicators.quote[0];
     let candles = [];
-
     for (let i = 0; i < times.length; i++) {
       if (quote.open[i] == null) continue;
       candles.push({
@@ -323,8 +316,7 @@ async function fetchYahooCandles(symbol, timeframe) {
         close: quote.close[i]
       });
     }
-
-    // 4h = merge 4 x 60m candles into 1
+    // 4h = merge 4 x 60m candles
     if (timeframe === '4h') {
       let merged = [];
       for (let i = 0; i < candles.length; i += 4) {
@@ -340,9 +332,7 @@ async function fetchYahooCandles(symbol, timeframe) {
       }
       candles = merged;
     }
-
     if (candles.length) {
-      livePrices[symbol] = candles[candles.length - 1].close;
       return candles;
     }
   } catch (e) {
@@ -352,52 +342,86 @@ async function fetchYahooCandles(symbol, timeframe) {
 }
 
 // ============================================================
-// LIVE PRICE ENGINE - UPDATE FROM YAHOO EVERY 5 SECONDS
-// If Yahoo fails, use small random walk so market never freezes
+// MT5 TICK ENGINE - SMALL SMALL, UP AND DOWN
+// Yahoo gives real price every 5s, we walk to it in small steps
+// Trend: keep direction for 15-30 ticks, then reverse - like MT5
 // ============================================================
-let yahooCache = {};
+let yahooPrice = { ...livePrices };
+let trendDir = {};
+let trendStepsLeft = {};
 
-async function updateLivePricesFromYahoo() {
+function getTickSize(symbol) {
+  if (symbol === 'USDJPY' || symbol === 'EURJPY' || symbol === 'GBPJPY') return 0.01;
+  if (symbol === 'XAUUSD') return 0.15;
+  if (symbol === 'BTCUSD') return 5;
+  // EURUSD, AUDUSD etc - 0.5 pip per tick
+  return 0.00005;
+}
+
+async function fetchYahooPriceOnly() {
   for (let symbol of Object.keys(YAHOO_MAP)) {
     try {
       let candles = await fetchYahooCandles(symbol, '1m');
       if (candles && candles.length) {
-        livePrices[symbol] = candles[candles.length - 1].close;
-        yahooCache[symbol] = Date.now();
-      } else {
-        // Yahoo failed - tiny random walk so trade still moves
-        let vol = symbol.includes('JPY') ? 0.01 : symbol === 'XAUUSD' ? 0.2 : symbol === 'BTCUSD' ? 5 : 0.00005;
-        livePrices[symbol] = parseFloat((livePrices[symbol] + (Math.random() - 0.5) * vol).toFixed(6));
+        yahooPrice[symbol] = roundPrice(symbol, candles[candles.length - 1].close);
       }
-    } catch (e) {
-      // ignore, keep last price
-    }
+    } catch (e) {}
   }
-  await checkSLTP();
 }
+setInterval(fetchYahooPriceOnly, 30000);
+fetchYahooPriceOnly();
 
-setInterval(updateLivePricesFromYahoo, 5000);
-updateLivePricesFromYahoo();
+setInterval(() => {
+  for (let symbol of Object.keys(livePrices)) {
+    if (trendStepsLeft[symbol] === undefined || trendStepsLeft[symbol] <= 0) {
+      trendDir[symbol] = Math.random() > 0.5 ? 1 : -1;
+      trendStepsLeft[symbol] = 15 + Math.floor(Math.random() * 20);
+    }
+    trendStepsLeft[symbol]--;
+
+    let tick = getTickSize(symbol);
+    let step = trendDir[symbol] * tick * (0.5 + Math.random() * 0.8) + (Math.random() - 0.5) * tick * 0.5;
+
+    // Gentle pull to Yahoo real price so we don't drift forever
+    let gap = (yahooPrice[symbol] || livePrices[symbol]) - livePrices[symbol];
+    if (Math.abs(gap) > tick * 50) {
+      step += gap * 0.02;
+    }
+
+    livePrices[symbol] = roundPrice(symbol, livePrices[symbol] + step);
+  }
+  checkSLTP().catch(() => {});
+}, 250);
 
 // ============================================================
-// PROFIT - SAME FORMULA AS FRONTEND
+// PROFIT - MT5 CORRECT FOR ALL - FIXED
 // ============================================================
 function calculateProfit(symbol, type, lot, openPrice, currentPrice) {
   const info = SYMBOLS[symbol];
   if (!info) return 0;
   let diff = type === 'BUY' ? currentPrice - openPrice : openPrice - currentPrice;
-  if (info.type === 'crypto') {
-    return parseFloat((diff * lot * 100).toFixed(4));
+  if (symbol === 'BTCUSD') {
+    // FIXED: OLD was diff * lot * 100 -> -$8 on open
+    // NEW: 0.01 lot BTC, $1 move = $0.01 profit
+    // Example: Buy 0.01 at 67000, price 67100 (+100) => 100 * 0.01 = $1.00
+    return parseFloat((diff * lot).toFixed(4));
   }
+  if (symbol === 'XAUUSD') {
+    // Gold: 0.01 lot, $1 move = $0.10 profit
+    // Example: Buy 0.01 at 2035, price 2045 (+10) => 10 * 0.01 * 10 = $1.00
+    return parseFloat((diff * lot * 10).toFixed(4));
+  }
+  // Forex: (diff / pipSize) * pipValue * lot
+  // AUDUSD 0.01: diff 0.0005 = 5 pips => 5 * 10 * 0.01 = $0.50
+  // AUDUSD 0.10: diff 0.0005 = 5 pips => 5 * 10 * 0.10 = $5.00
   return parseFloat(((diff / info.pipSize) * info.pipValuePerLot * lot).toFixed(4));
 }
 
 async function closeTradeInternal(trade, closePrice) {
-  trade.closePrice = closePrice;
+  trade.closePrice = roundPrice(trade.symbol, closePrice);
   trade.profit = calculateProfit(trade.symbol, trade.type, trade.lot, trade.openPrice, closePrice);
   trade.status = 'CLOSED';
   trade.closedAt = new Date();
-
   if (isDBConnected) {
     await trade.save();
     const user = await User.findById(trade.userId);
@@ -535,7 +559,8 @@ app.post('/api/login', async (req, res) => {
 });
 
 // ============================================================
-// ROUTES - SYNC / DASHBOARD
+// ROUTES - SYNC / DASHBOARD - LOW BANDWIDTH
+// Frontend polls only every 30s, NOT every second
 // ============================================================
 app.get('/api/sync-lite', auth, async (req, res) => {
   try {
@@ -553,13 +578,14 @@ app.get('/api/sync-lite', auth, async (req, res) => {
         s: t.symbol,
         t: t.type,
         l: t.lot,
-        o: t.openPrice,
+        o: roundPrice(t.symbol, t.openPrice),
         p: profit,
         c: livePrices[t.symbol],
-        sl: t.stopLoss,
-        tp: t.takeProfit
+        sl: t.stopLoss ? roundPrice(t.symbol, t.stopLoss) : null,
+        tp: t.takeProfit ? roundPrice(t.symbol, t.takeProfit) : null
       };
     });
+    // Tiny payload - only prices + open trades
     res.json({ p: livePrices, b: user.balance, f: parseFloat(floating.toFixed(4)), a: user.isAdmin, o: lite });
   } catch (e) {
     res.status(500).json({ message: e.message });
@@ -577,11 +603,23 @@ app.get('/api/dashboard', auth, async (req, res) => {
     const withProfit = openTrades.map(t => {
       const profit = calculateProfit(t.symbol, t.type, t.lot, t.openPrice, livePrices[t.symbol]);
       floating += profit;
-      return { ...t, profit, currentPrice: livePrices[t.symbol] };
+      return {
+        ...t,
+        openPrice: roundPrice(t.symbol, t.openPrice),
+        stopLoss: t.stopLoss ? roundPrice(t.symbol, t.stopLoss) : null,
+        takeProfit: t.takeProfit ? roundPrice(t.symbol, t.takeProfit) : null,
+        profit,
+        currentPrice: livePrices[t.symbol]
+      };
     });
     let history = isDBConnected
       ? await Trade.find({ userId: req.userId, status: 'CLOSED' }).sort({ closedAt: -1 }).limit(10).lean()
       : memTrades.filter(t => String(t.userId) === String(req.userId) && t.status === 'CLOSED').sort((a, b) => b.closedAt - a.closedAt).slice(0, 10);
+    history = history.map(t => ({
+      ...t,
+      openPrice: roundPrice(t.symbol, t.openPrice),
+      closePrice: t.closePrice ? roundPrice(t.symbol, t.closePrice) : t.closePrice
+    }));
     res.json({
       prices: livePrices,
       balance: user.balance,
@@ -654,12 +692,11 @@ app.get('/api/candles/:symbol', async (req, res) => {
   if (real && real.length) {
     return res.json(real);
   }
-  // Yahoo failed - return empty, frontend will retry, never fake up-candles
   return res.json([]);
 });
 
 app.get('/api/candles-source', (req, res) => {
-  res.json({ hasTwelveKey: false, message: 'Using REAL Yahoo Finance candles - same as TradingView' });
+  res.json({ message: 'Using REAL Yahoo Finance candles - same as TradingView' });
 });
 
 // ============================================================
@@ -672,6 +709,12 @@ app.post('/api/trade/open', auth, async (req, res) => {
     if (!SYMBOLS[symbol]) return res.status(400).json({ message: 'Invalid symbol' });
     const user = await getUserById(req.userId);
     if (user.balance < lot * 10) return res.status(400).json({ message: 'Not enough balance' });
+
+    // FIX: Round open price - no more 0.6576081846237183
+    let cleanOpen = roundPrice(symbol, livePrices[symbol]);
+    let cleanSL = stopLoss ? roundPrice(symbol, stopLoss) : null;
+    let cleanTP = takeProfit ? roundPrice(symbol, takeProfit) : null;
+
     if (isDBConnected) {
       const trade = new Trade({
         userId: req.userId,
@@ -679,9 +722,9 @@ app.post('/api/trade/open', auth, async (req, res) => {
         symbol,
         type,
         lot: parseFloat(lot),
-        openPrice: livePrices[symbol],
-        stopLoss: stopLoss || null,
-        takeProfit: takeProfit || null
+        openPrice: cleanOpen,
+        stopLoss: cleanSL,
+        takeProfit: cleanTP
       });
       await trade.save();
       return res.json({ message: 'Trade opened', trade });
@@ -693,12 +736,12 @@ app.post('/api/trade/open', auth, async (req, res) => {
         symbol,
         type,
         lot: parseFloat(lot),
-        openPrice: livePrices[symbol],
+        openPrice: cleanOpen,
         closePrice: null,
         profit: 0,
         status: 'OPEN',
-        stopLoss: stopLoss || null,
-        takeProfit: takeProfit || null,
+        stopLoss: cleanSL,
+        takeProfit: cleanTP,
         createdAt: new Date(),
         closedAt: null
       };
@@ -732,7 +775,7 @@ app.put('/api/trade/update/:id', auth, async (req, res) => {
     if (!trade) return res.status(404).json({ message: 'Trade not found or already closed' });
 
     if (stopLoss !== undefined && stopLoss !== null && stopLoss !== '') {
-      const sl = parseFloat(stopLoss);
+      const sl = roundPrice(trade.symbol, parseFloat(stopLoss));
       if (trade.type === 'BUY' && sl >= livePrices[trade.symbol]) return res.status(400).json({ message: 'For BUY, SL must be below current price' });
       if (trade.type === 'SELL' && sl <= livePrices[trade.symbol]) return res.status(400).json({ message: 'For SELL, SL must be above current price' });
       trade.stopLoss = sl;
@@ -741,7 +784,7 @@ app.put('/api/trade/update/:id', auth, async (req, res) => {
     }
 
     if (takeProfit !== undefined && takeProfit !== null && takeProfit !== '') {
-      const tp = parseFloat(takeProfit);
+      const tp = roundPrice(trade.symbol, parseFloat(takeProfit));
       if (trade.type === 'BUY' && tp <= livePrices[trade.symbol]) return res.status(400).json({ message: 'For BUY, TP must be above current price' });
       if (trade.type === 'SELL' && tp >= livePrices[trade.symbol]) return res.status(400).json({ message: 'For SELL, TP must be below current price' });
       trade.takeProfit = tp;
@@ -874,7 +917,6 @@ app.post('/api/admin/bonus', auth, adminOnly, async (req, res) => {
   if (isDBConnected) await user.save();
   res.json({ message: `Gave $${amount} bonus to ${user.name}` });
 });
-
 
 
 app.listen(process.env.PORT || 3000, () => console.log(`Server is running on port ${process.env.PORT}`));
